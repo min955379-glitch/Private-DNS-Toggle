@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 15+ (API 35+): edge-to-edge is enforced automatically; omit
+         deprecated statusBarColor/navigationBarColor items. WindowInsets padding
+         is applied in MainActivity so content never sits under system bars. -->
+    <style name="AppTheme.Dark" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/dark_bg</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:textColorPrimary">@color/dark_text</item>
+        <item name="android:textColorSecondary">@color/dark_secondary</item>
+        <item name="android:colorAccent">@color/dark_on_bg</item>
+    </style>
+    <style name="AppTheme.Light" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/light_bg</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:textColorPrimary">@color/light_text</item>
+        <item name="android:textColorSecondary">@color/light_secondary</item>
+        <item name="android:colorAccent">@color/light_on_bg</item>
+    </style>
+    <style name="AppTheme" parent="AppTheme.Dark" />
+</resources>

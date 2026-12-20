@@ -6,28 +6,24 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
-/** Pure-Java, structure-first Private DNS dialog logic (no Android types,
- *  unit-testable with fake node trees).
+/** Pure-Java, structure-first Private DNS dialog logic (unit-testable).
  *
- *  Why structure first (v5.3): label-only detection failed on a Samsung
- *  One UI dialog — the options were not matched, step() fell through to
- *  findPrivateDnsRow(), which matched the dialog's own "Private DNS"
- *  title and tapped it forever, and visible() rejected nodes Samsung
- *  reported as not visible-to-user. Here the dialog is detected by
- *  structure (3 radio-like nodes in one Settings window, or an editable
- *  field plus a positive button), options are mapped by on-screen order
- *  (Off, Automatic, Provider hostname — AOSP and One UI order), and
- *  labels/view-IDs only confirm. If labels disagree with order, order
- *  wins and the disagreement is reported for logging. Checked state is
- *  read from the real radio node itself, never a distance guess. */
+ *  v6.0 improvements:
+ *  - Density-independent (dp) thresholds instead of hardcoded raw pixels so
+ *    small 720p phones and large 1440p/large-font screens both work cleanly.
+ *  - DNS-window safety guard: a random 3-radio dialog (e.g. Data Saver or
+ *    Network Mode) is NEVER mistaken for the Private DNS dialog.
+ *  - Supports all 3 targets: ON (provider hostname, index 2), AUTOMATIC
+ *    (opportunistic, index 1), and OFF (index 0) via OptionSelection.
+ *  - Expanded selected/not-selected markers (incl. Urdu, Chinese, Bengali,
+ *    Persian, Arabic, Hindi).
+ *  - Pure helpers for finding the Settings search button and search text box. */
 public final class DialogLogic {
     private DialogLogic() {}
 
-    /** Small node interface the service adapts AccessibilityNodeInfo to,
-     *  and tests implement with fakes. Bounds are screen coordinates. */
     public interface Node {
-        String text();            // text, else content description, else null
-        String viewId();          // view-id resource name or null
+        String text();
+        String viewId();
         String className();
         boolean checkable();
         boolean checked();
@@ -36,21 +32,20 @@ public final class DialogLogic {
         boolean enabled();
         boolean visibleToUser();  // tie-breaker ONLY, never a filter
         int left(); int top(); int right(); int bottom();
-        int window();             // window identity (grouping only)
+        int window();
         Node parent();
         List<Node> children();
     }
 
-    /** Bounds-only visibility. Some Settings dialogs report nodes as not
-     *  visible-to-user while they are on screen; v4.1 (which worked)
-     *  checked bounds only. visibleToUser() is a tie-breaker only. */
+    private static int dp(int valueDp, float density) {
+        float d = density > 0.5f ? density : 1.0f;
+        return Math.round(valueDp * d);
+    }
+
     public static boolean boundsVisible(Node n) {
         return n != null && n.right() > n.left() && n.bottom() > n.top();
     }
 
-    /** Radio-like: checkable, and not a switch/checkbox/toggle. Class
-     *  RadioButton (incl. AppCompat) qualifies; an unknown checkable
-     *  class also qualifies unless it is clearly another widget. */
     public static boolean isRadioLike(Node n) {
         if (n == null || !n.checkable() || n.editable()) return false;
         String cls = n.className() == null ? "" : n.className();
@@ -87,7 +82,6 @@ public final class DialogLogic {
                 || s.contains("cancel");
     }
 
-    /** Flatten a tree (pre-order), bounded. */
     public static List<Node> flatten(List<Node> roots) {
         List<Node> out = new ArrayList<>();
         for (Node r : roots) flatten(r, out, new int[]{3000});
@@ -105,31 +99,19 @@ public final class DialogLogic {
 
     public static final class Dialog {
         public int window;
-        /** Exactly 3 radios sorted top-to-bottom when order mapping is
-         *  usable; otherwise whatever radios were found (size != 3). */
         public List<Node> radios = new ArrayList<>();
-        /** v5.4: some Settings apps expose NO radio nodes at all — the
-         *  three options are clickable row containers (e.g. view-ids
-         *  private_dns_mode_off_layout / _opportunistic_layout /
-         *  _provider_layout) whose text carries "Selected"/"Not
-         *  selected". options unifies radios and rows in
-         *  Off/Automatic/Provider order. */
         public List<Node> options = new ArrayList<>();
         public OptionKind optionKind = OptionKind.NONE;
-        public Node editable;     // hostname field, or null
-        public Node save;         // positive button, or null
-        /** Label/view-id category per radio (confirmation only), may
-         *  contain nulls. Order mapping is authoritative. */
-        public List<SettingsLabels.Category> labelCategories =
-                new ArrayList<>();
+        public Node editable;
+        public Node save;
+        public List<SettingsLabels.Category> labelCategories = new ArrayList<>();
         public boolean labelDisagreesWithOrder;
-        public boolean byStructure; // 3 radios, vs editable+button only
+        public boolean byStructure;
 
         public boolean hasThreeRadios() { return radios.size() == 3; }
         public boolean hasThreeOptions() { return options.size() == 3; }
         public boolean rowMode() { return optionKind == OptionKind.ROW; }
 
-        /** Order mapping: 0=Off, 1=Automatic, 2=Provider hostname. */
         public static SettingsLabels.Category categoryForIndex(int i) {
             switch (i) {
                 case 0: return SettingsLabels.Category.OFF;
@@ -138,22 +120,26 @@ public final class DialogLogic {
             }
         }
 
-        public int targetIndex(boolean wantOn) { return wantOn ? 2 : 0; }
+        public int targetIndex(DnsState.Target target) {
+            return OptionSelection.targetIndex(target);
+        }
+
+        public int targetIndex(boolean wantOn) {
+            return targetIndex(wantOn ? DnsState.Target.ON : DnsState.Target.OFF);
+        }
 
         public Node targetRadio(boolean wantOn) {
             return hasThreeRadios() ? radios.get(targetIndex(wantOn)) : null;
         }
 
-        public Node targetOption(boolean wantOn) {
-            return hasThreeOptions()
-                    ? options.get(targetIndex(wantOn)) : null;
+        public Node targetOption(DnsState.Target target) {
+            return hasThreeOptions() ? options.get(targetIndex(target)) : null;
         }
 
-        /** Selected state of option i: the real radio's checked flag,
-         *  or the row's Selected marker. For the provider row, an
-         *  enabled hostname field is also proof (it stays disabled
-         *  while Off/Automatic is selected), unless another row is
-         *  explicitly marked Selected. */
+        public Node targetOption(boolean wantOn) {
+            return targetOption(wantOn ? DnsState.Target.ON : DnsState.Target.OFF);
+        }
+
         public boolean optionSelected(int i) {
             if (i < 0 || i >= options.size()) return false;
             Node n = options.get(i);
@@ -165,8 +151,6 @@ public final class DialogLogic {
             return false;
         }
 
-        /** True when selection state is actually readable (radio
-         *  checked flags, or at least one row Selected marker). */
         public boolean selectionKnown() {
             if (optionKind == OptionKind.RADIO) return hasThreeOptions();
             for (Node n : options) {
@@ -175,12 +159,14 @@ public final class DialogLogic {
             return editable != null && editable.enabled();
         }
 
-        public boolean targetChecked(boolean wantOn) {
-            return hasThreeOptions()
-                    && optionSelected(targetIndex(wantOn));
+        public boolean targetChecked(DnsState.Target target) {
+            return hasThreeOptions() && optionSelected(targetIndex(target));
         }
 
-        /** Index of the selected option, or -1 when none is readable. */
+        public boolean targetChecked(boolean wantOn) {
+            return targetChecked(wantOn ? DnsState.Target.ON : DnsState.Target.OFF);
+        }
+
         public int checkedIndex() {
             for (int i = 0; i < options.size(); i++) {
                 Node n = options.get(i);
@@ -198,40 +184,45 @@ public final class DialogLogic {
                     ? Integer.compare(a.top(), b.top())
                     : Integer.compare(a.left(), b.left());
 
-    /** Detect the Private DNS dialog/page by structure, per window.
-     *  Returns null when no window looks like the dialog. A window with
-     *  exactly 3 radio-like nodes wins; otherwise a window with an
-     *  editable field plus a positive button counts (radios may still
-     *  be unusable then — caller stops with a named step, never taps
-     *  the dialog title as a settings row). */
+    /** Default density=1.0f overload for unit tests that pass logical coordinates. */
     public static Dialog detect(List<Node> roots) {
+        return detect(roots, 1.0f);
+    }
+
+    /** Detect the Private DNS dialog/page by structure AND DNS safety guard.
+     *  Never matches an unrelated 3-radio dialog in Settings. */
+    public static Dialog detect(List<Node> roots, float density) {
         List<Node> all = flatten(roots);
-        // Group bounds-visible nodes by window, preserving first-seen order.
         List<Integer> windows = new ArrayList<>();
         for (Node n : all) {
             if (!windows.contains(n.window())) windows.add(n.window());
         }
+        int maxEditH = dp(200, density);
         Dialog fallback = null;
         for (int w : windows) {
+            List<Node> windowNodes = new ArrayList<>();
             List<Node> radios = new ArrayList<>();
             Node editable = null;
             for (Node n : all) {
                 if (n.window() != w || !boundsVisible(n)) continue;
+                windowNodes.add(n);
                 if (isRadioLike(n)) radios.add(n);
-                if (n.editable() && n.bottom() - n.top() <= 400
+                if (n.editable() && (n.bottom() - n.top()) <= maxEditH
                         && (editable == null
                             || editableScore(n) > editableScore(editable))) {
                     editable = n;
                 }
             }
+            if (!looksLikePrivateDnsWindow(windowNodes, editable != null)) {
+                continue;
+            }
             Collections.sort(radios, BY_POSITION);
-            Node save = findSave(all, w);
+            Node save = findSave(all, w, density);
             if (radios.size() == 3) {
                 return build(w, radios, editable, save, true);
             }
-            // v5.4 row-container options (radios=0 in the real dump).
             List<Node> rows = optionRows(all, w, editable != null,
-                    save != null);
+                    save != null, density);
             if (rows.size() == 3) {
                 return buildRows(w, rows, editable, save);
             }
@@ -240,6 +231,48 @@ public final class DialogLogic {
             }
         }
         return fallback;
+    }
+
+    /** Safety check: ensures we never click Save on an unrelated Settings
+     *  dialog (e.g. a 3-radio "Data saver" or "Network mode" popup). */
+    public static boolean looksLikePrivateDnsWindow(List<Node> windowNodes,
+                                                    boolean hasEditable) {
+        int optionLabelHits = 0;
+        boolean sawOff = false, sawAuto = false, sawProvider = false;
+        for (Node n : windowNodes) {
+            String id = idSuffix(n);
+            if (id.contains("private_dns") || id.contains("privatedns")) {
+                return true;
+            }
+            if (modeLayoutCategory(n) != null) return true;
+            String t = n.text();
+            if (t == null || t.trim().isEmpty()) continue;
+            if (SettingsLabels.isPrivateDnsRow(t)
+                    || SettingsLabels.matches(t, SettingsLabels.Category.PRIVATE_DNS)) {
+                return true;
+            }
+            String norm = SettingsLabels.normalize(t);
+            if (norm.contains("private dns") || norm.contains("dns provider")
+                    || norm.contains("dns hostname") || norm.contains("نجی dns")
+                    || norm.contains("پرائیویٹ dns") || norm.contains("私人 dns")
+                    || norm.contains("私人dns") || norm.contains("dns الخاص")
+                    || norm.contains("निजी dns") || norm.contains("özel dns")
+                    || norm.contains("частный dns") || norm.contains("dns pribadi")) {
+                return true;
+            }
+            if (SettingsLabels.matches(t, SettingsLabels.Category.PROVIDER)) {
+                sawProvider = true;
+            } else if (SettingsLabels.matches(t, SettingsLabels.Category.AUTOMATIC)) {
+                sawAuto = true;
+            } else if (SettingsLabels.matches(t, SettingsLabels.Category.OFF)) {
+                sawOff = true;
+            }
+        }
+        if (sawOff) optionLabelHits++;
+        if (sawAuto) optionLabelHits++;
+        if (sawProvider) optionLabelHits++;
+        return sawProvider || optionLabelHits >= 2
+                || (hasEditable && optionLabelHits >= 1);
     }
 
     private static int editableScore(Node n) {
@@ -261,8 +294,7 @@ public final class DialogLogic {
         d.save = save;
         d.byStructure = byStructure;
         d.options = radios;
-        d.optionKind = radios.size() == 3
-                ? OptionKind.RADIO : OptionKind.NONE;
+        d.optionKind = radios.size() == 3 ? OptionKind.RADIO : OptionKind.NONE;
         for (int i = 0; i < radios.size(); i++) {
             SettingsLabels.Category cat = labelCategoryOf(radios.get(i));
             d.labelCategories.add(cat);
@@ -274,42 +306,58 @@ public final class DialogLogic {
         return d;
     }
 
-
-    /** Selected marker in a row's text/description: TRUE for
-     *  "… Selected …", FALSE for "… Not selected …", null when the
-     *  row carries no readable marker. "Not selected" is checked
-     *  first and stripped so it never counts as selected. */
+    /** Selected / Not selected marker in row text/contentDescription across languages. */
     public static Boolean selectedMarker(Node row) {
         String t = row == null ? null : row.text();
         if (t == null) return null;
         String n = " " + SettingsLabels.normalize(t) + " ";
-        String[] notSel = {" not selected ", " unselected ",
-                " not checked ", " unchecked ", " nicht ausgewählt ",
-                " no seleccionado ", " non sélectionné ",
-                " não selecionado ", " tidak dipilih ",
-                " seçili değil ", " не выбран", " не выбрано"};
+        // Negative phrases MUST be checked and removed before positive ones.
+        String[] notSel = {
+            " not selected ", " unselected ", " not checked ", " unchecked ",
+            " منتخب نہیں ", " غیر منتخب ",
+            " غير محدد ",
+            " चयनित नहीं ", " अचयनित ",
+            " 未选择 ", " 未選取 ", " 未选中 ",
+            " অনির্বাচিত ",
+            " انتخاب نشده ",
+            " nicht ausgewählt ",
+            " no seleccionado ",
+            " non sélectionné ",
+            " não selecionado ",
+            " tidak dipilih ",
+            " seçili değil ",
+            " не выбран", " не выбрано"
+        };
         boolean sawNot = false;
         for (String m : notSel) {
             if (n.contains(m)) { sawNot = true; n = n.replace(m, " "); }
         }
-        String[] sel = {" selected ", " checked ", " ausgewählt ",
-                " seleccionado ", " sélectionné ", " selecionado ",
-                " terpilih ", " seçili ", " выбран", " выбрано",
-                " محدد ", " चयनित "};
+        String[] sel = {
+            " selected ", " checked ",
+            " منتخب ",
+            " محدد ",
+            " चयनित ",
+            " 已选择 ", " 已選取 ", " 已选中 ",
+            " নির্বাচিত ",
+            " انتخاب شده ",
+            " ausgewählt ",
+            " seleccionado ",
+            " sélectionné ",
+            " selecionado ",
+            " terpilih ",
+            " seçili ",
+            " выбран", " выбрано"
+        };
         for (String m : sel) if (n.contains(m)) return Boolean.TRUE;
         return sawNot ? Boolean.FALSE : null;
     }
 
-    /** Category from a mode-layout view-id suffix, e.g.
-     *  private_dns_mode_off_layout / _opportunistic_layout /
-     *  _provider_layout. Null when the id is not a mode layout. */
     public static SettingsLabels.Category modeLayoutCategory(Node n) {
         String id = idSuffix(n);
         if (!id.contains("private_dns") && !id.contains("privatedns")) {
             return null;
         }
-        if (id.contains("_off") || id.endsWith("off")
-                || id.contains("mode_off")) {
+        if (id.contains("_off") || id.endsWith("off") || id.contains("mode_off")) {
             return SettingsLabels.Category.OFF;
         }
         if (id.contains("opportunistic") || id.contains("automatic")) {
@@ -321,16 +369,17 @@ public final class DialogLogic {
         return null;
     }
 
-    /** The 3 clickable option-row containers in a window, in
-     *  Off/Automatic/Provider order, or an empty list. A row qualifies
-     *  by a mode-layout view-id, or (only with dialog context: an
-     *  editable field + positive button) by containing exactly one
-     *  option label. When all three rows carry distinct mode-layout
-     *  ids, the ids map them; otherwise on-screen order maps them and
-     *  labels/ids only confirm. Generic: no brand/model checks. */
     public static List<Node> optionRows(List<Node> all, int window,
-                                        boolean hasEditable,
-                                        boolean hasSave) {
+                                        boolean hasEditable, boolean hasSave) {
+        return optionRows(all, window, hasEditable, hasSave, 1.0f);
+    }
+
+    public static List<Node> optionRows(List<Node> all, int window,
+                                        boolean hasEditable, boolean hasSave,
+                                        float density) {
+        int minH = dp(24, density);
+        int maxH = dp(340, density); // generous for large-font multi-line rows
+        int minW = dp(120, density);
         List<Node> byId = new ArrayList<>();
         List<Node> byLabel = new ArrayList<>();
         for (Node n : all) {
@@ -341,7 +390,7 @@ public final class DialogLogic {
                 continue;
             }
             int h = n.bottom() - n.top(), wdt = n.right() - n.left();
-            if (h < 48 || h > 700 || wdt < 240) continue;
+            if (h < minH || h > maxH || wdt < minW) continue;
             if (modeLayoutCategory(n) != null) { byId.add(n); continue; }
             if (hasEditable && hasSave
                     && rowLabelCategory(n) != null
@@ -352,8 +401,6 @@ public final class DialogLogic {
         List<Node> rows = dedupeRows(byId);
         if (rows.size() != 3) {
             List<Node> labelled = dedupeRows(byLabel);
-            // Label rows only when they are exactly the 3 options with
-            // distinct labels; anything else is ambiguous — tap nothing.
             if (labelled.size() == 3 && distinctCategories(labelled, true)) {
                 rows = labelled;
             } else if (rows.size() != 3) {
@@ -362,7 +409,6 @@ public final class DialogLogic {
         }
         Collections.sort(rows, BY_POSITION);
         if (distinctCategories(rows, false)) {
-            // Distinct mode-layout ids are authoritative mapping.
             List<Node> mapped = new ArrayList<>();
             for (SettingsLabels.Category c : new SettingsLabels.Category[]{
                     SettingsLabels.Category.OFF,
@@ -374,11 +420,10 @@ public final class DialogLogic {
             }
             if (mapped.size() == 3) return mapped;
         }
-        return rows; // order mapping: Off, Automatic, Provider
+        return rows;
     }
 
-    private static boolean distinctCategories(List<Node> rows,
-                                              boolean byLabel) {
+    private static boolean distinctCategories(List<Node> rows, boolean byLabel) {
         List<SettingsLabels.Category> seen = new ArrayList<>();
         for (Node r : rows) {
             SettingsLabels.Category c = byLabel
@@ -389,8 +434,6 @@ public final class DialogLogic {
         return seen.size() == 3;
     }
 
-    /** Drop ancestor/descendant duplicates, keeping the mode-id row,
-     *  else the smallest container. */
     private static List<Node> dedupeRows(List<Node> in) {
         List<Node> out = new ArrayList<>();
         for (Node n : in) {
@@ -422,8 +465,6 @@ public final class DialogLogic {
         return false;
     }
 
-    /** Exactly one option-label category inside a row subtree, else
-     *  null (ambiguous rows are never tapped). */
     public static SettingsLabels.Category rowLabelCategory(Node row) {
         List<Node> sub = new ArrayList<>();
         flatten(row, sub, new int[]{400});
@@ -463,11 +504,6 @@ public final class DialogLogic {
         return d;
     }
 
-    /** Label/view-id category confirming a radio: the radio's own text
-     *  or view-id, else texts inside its row container (smallest
-     *  ancestor holding exactly this one radio). Distance to a label is
-     *  never used, so a multi-line row with the radio far from the label
-     *  still confirms correctly. */
     public static SettingsLabels.Category labelCategoryOf(Node radio) {
         SettingsLabels.Category own = classify(radio);
         if (own != null) return own;
@@ -491,8 +527,7 @@ public final class DialogLogic {
             if (SettingsLabels.matches(n.text(), c)) return c;
         }
         if (!n.editable() && (n.checkable() || n.clickable())) {
-            SettingsLabels.Category byId =
-                    SettingsLabels.classifyViewId(n.viewId());
+            SettingsLabels.Category byId = SettingsLabels.classifyViewId(n.viewId());
             if (byId == SettingsLabels.Category.OFF
                     || byId == SettingsLabels.Category.AUTOMATIC
                     || byId == SettingsLabels.Category.PROVIDER) return byId;
@@ -500,8 +535,6 @@ public final class DialogLogic {
         return null;
     }
 
-    /** Smallest ancestor whose subtree contains exactly one radio-like
-     *  node (this radio's row), or null. Bounded climb. */
     public static Node rowContainer(Node radio) {
         Node p = radio.parent();
         for (int depth = 0; depth < 6 && p != null; depth++) {
@@ -516,9 +549,6 @@ public final class DialogLogic {
         return null;
     }
 
-    /** Clickable row parent for a radio: nearest clickable ancestor that
-     *  still contains only this one radio. Never climbs into a container
-     *  holding other options (that can select the checked row). */
     public static Node clickableRowParent(Node radio) {
         Node p = radio.parent();
         for (int depth = 0; depth < 6 && p != null; depth++) {
@@ -533,38 +563,30 @@ public final class DialogLogic {
         return null;
     }
 
-    /** Positive/Save button in a window: android:id/button1 first, then
-     *  a Save-labelled button, then the right-most button at the bottom
-     *  of the dialog. Cancel/negative buttons are never chosen.
-     *  visibleToUser only breaks ties. */
     public static Node findSave(List<Node> all, int window) {
+        return findSave(all, window, 1.0f);
+    }
+
+    public static Node findSave(List<Node> all, int window, float density) {
         Node byId = null, byLabel = null, rightmost = null;
         List<Node> buttons = new ArrayList<>();
+        int alignTol = dp(40, density);
         for (Node n : all) {
-            if (n.window() != window || !boundsVisible(n) || !n.enabled()) {
-                continue;
-            }
+            if (n.window() != window || !boundsVisible(n) || !n.enabled()) continue;
             if (n.editable() || n.checkable()) continue;
             boolean button = isButtonLike(n);
             if (button) buttons.add(n);
             if (isNegativeButtonId(n)) continue;
             if (!button && !n.clickable()) continue;
             if (isPositiveButtonId(n)) {
-                if (byId == null || (n.visibleToUser()
-                        && !byId.visibleToUser())) byId = n;
+                if (byId == null || (n.visibleToUser() && !byId.visibleToUser())) byId = n;
                 continue;
             }
-            if (button && SettingsLabels.matches(n.text(),
-                    SettingsLabels.Category.SAVE)) {
-                if (byLabel == null || (n.visibleToUser()
-                        && !byLabel.visibleToUser())) byLabel = n;
+            if (button && SettingsLabels.matches(n.text(), SettingsLabels.Category.SAVE)) {
+                if (byLabel == null || (n.visibleToUser() && !byLabel.visibleToUser())) byLabel = n;
                 continue;
             }
-            if (button && !SettingsLabels.matches(n.text(),
-                    SettingsLabels.Category.OFF)) {
-                // Right-most bottom button candidate. Require it to sit
-                // in the lower part relative to other buttons by simply
-                // preferring max bottom, then max right.
+            if (button && !SettingsLabels.matches(n.text(), SettingsLabels.Category.OFF)) {
                 if (rightmost == null
                         || n.bottom() > rightmost.bottom()
                         || (n.bottom() == rightmost.bottom()
@@ -575,13 +597,10 @@ public final class DialogLogic {
         }
         if (byId != null) return byId;
         if (byLabel != null) return byLabel;
-        // Right-most fallback only for a dialog button bar: another
-        // button (e.g. Cancel) must share roughly the same bottom edge
-        // to its left, so a stray page button is never tapped as Save.
         if (rightmost != null) {
             for (Node b : buttons) {
-                if (b != rightmost && b.right() <= rightmost.left() + 8
-                        && Math.abs(b.bottom() - rightmost.bottom()) <= 80) {
+                if (b != rightmost && b.right() <= rightmost.left() + dp(8, density)
+                        && Math.abs(b.bottom() - rightmost.bottom()) <= alignTol) {
                     return rightmost;
                 }
             }
@@ -589,18 +608,43 @@ public final class DialogLogic {
         return null;
     }
 
-    /** True when a node must never be tapped as the "Private DNS"
-     *  settings row: a dialog/page is open (structure-detected), or the
-     *  node sits in a window that already shows dialog parts (radios,
-     *  editable field, positive button). This is the v5.2 title-tap
-     *  loop guard. */
-    public static boolean isInsideDialog(List<Node> roots, Node candidate) {
-        if (candidate == null) return true;
-        if (detect(roots) != null) return true;
+    /** Find the Settings search trigger button/bar before typing keywords. */
+    public static Node findSearchTrigger(List<Node> roots) {
         for (Node n : flatten(roots)) {
-            if (n.window() != candidate.window() || !boundsVisible(n)) {
-                continue;
+            if (!boundsVisible(n) || !n.enabled()) continue;
+            if (n.editable() && (SettingsLabels.isSearchViewId(n.viewId())
+                    || SettingsLabels.isSearchTriggerText(n.text()))) {
+                return n;
             }
+            if (n.clickable() && (SettingsLabels.isSearchViewId(n.viewId())
+                    || SettingsLabels.isSearchTriggerText(n.text()))) {
+                return n;
+            }
+        }
+        return null;
+    }
+
+    /** Find the editable search input box once Settings search is open. */
+    public static Node findSearchField(List<Node> roots) {
+        Node fallback = null;
+        for (Node n : flatten(roots)) {
+            if (!boundsVisible(n) || !n.editable() || !n.enabled()) continue;
+            if (SettingsLabels.isSearchViewId(n.viewId())) return n;
+            if (SettingsLabels.isSearchTriggerText(n.text())) return n;
+            if (fallback == null) fallback = n;
+        }
+        return fallback;
+    }
+
+    public static boolean isInsideDialog(List<Node> roots, Node candidate) {
+        return isInsideDialog(roots, candidate, 1.0f);
+    }
+
+    public static boolean isInsideDialog(List<Node> roots, Node candidate, float density) {
+        if (candidate == null) return true;
+        if (detect(roots, density) != null) return true;
+        for (Node n : flatten(roots)) {
+            if (n.window() != candidate.window() || !boundsVisible(n)) continue;
             if (isRadioLike(n) || n.editable() || isPositiveButtonId(n)
                     || modeLayoutCategory(n) != null) {
                 return true;
@@ -609,61 +653,53 @@ public final class DialogLogic {
         return false;
     }
 
-    // ---- step decisions (pure, tested) --------------------------------
-
-    public enum TapMethod { RADIO_CLICK, ROW_CLICK, RADIO_GESTURE,
-                            OPTION_ROW_CLICK, ROW_GESTURE_CENTRE,
-                            ROW_GESTURE_LEFT }
+    public enum TapMethod {
+        RADIO_CLICK, ROW_CLICK, RADIO_GESTURE,
+        OPTION_ROW_CLICK, ROW_GESTURE_CENTRE, ROW_GESTURE_LEFT
+    }
 
     public static final int MAX_OPTION_ATTEMPTS = 6;
 
-    /** Attempt 1..n: radio ACTION_CLICK, row-parent click, gesture at
-     *  radio centre, then repeat. Caller re-reads the screen and checks
-     *  the real radio's checked state after every attempt. */
     public static TapMethod tapMethod(int attempt) {
         return tapMethod(attempt, false);
     }
 
-    /** Row-container options: ACTION_CLICK on the row itself, then a
-     *  gesture at the row centre, then a gesture at the left radio
-     *  area inside the row bounds; repeat. Caller re-reads and checks
-     *  the Selected marker after every attempt. */
     public static TapMethod tapMethod(int attempt, boolean rowMode) {
         TapMethod[] order = rowMode
                 ? new TapMethod[]{TapMethod.OPTION_ROW_CLICK,
-                        TapMethod.ROW_GESTURE_CENTRE,
-                        TapMethod.ROW_GESTURE_LEFT}
+                        TapMethod.ROW_GESTURE_CENTRE, TapMethod.ROW_GESTURE_LEFT}
                 : new TapMethod[]{TapMethod.RADIO_CLICK,
                         TapMethod.ROW_CLICK, TapMethod.RADIO_GESTURE};
         int i = Math.max(1, attempt) - 1;
         return order[i % order.length];
     }
 
-    /** Left radio-area gesture point inside a row's bounds. */
     public static int rowGestureLeftX(Node row) {
+        return rowGestureLeftX(row, 1.0f);
+    }
+
+    public static int rowGestureLeftX(Node row, float density) {
         int w = row.right() - row.left();
-        int inset = Math.max(24, Math.min(96, w / 12));
+        int inset = Math.max(dp(12, density), Math.min(dp(36, density), w / 12));
         return row.left() + inset;
     }
 
     public static int rowGestureY(Node row) {
-        int h = row.bottom() - row.top();
-        return row.top() + Math.min(h / 2, 110);
+        return rowGestureY(row, 1.0f);
     }
 
-    /** After a failed tap attempt: retry, or stop with a named step.
-     *  There is no silent long wait. */
+    public static int rowGestureY(Node row, float density) {
+        int h = row.bottom() - row.top();
+        return row.top() + Math.min(h / 2, dp(44, density));
+    }
+
     public static boolean shouldRetryOption(int attemptsDone) {
         return attemptsDone < MAX_OPTION_ATTEMPTS;
     }
 
     public enum FieldAction { WAIT_ENABLED, SKIP_ALREADY_SET, TYPE, NO_FIELD }
 
-    /** Hostname field decision. The field is disabled until the provider
-     *  option is selected, so WAIT_ENABLED is bounded by the caller.
-     *  Hint text never counts as the typed value. */
-    public static FieldAction fieldAction(Node field, String hint,
-                                          String wantHost) {
+    public static FieldAction fieldAction(Node field, String hint, String wantHost) {
         if (field == null) return FieldAction.NO_FIELD;
         if (!field.enabled()) return FieldAction.WAIT_ENABLED;
         if (DebugLog.hostTextMatches(field.text(), hint, wantHost)) {
@@ -672,22 +708,15 @@ public final class DialogLogic {
         return FieldAction.TYPE;
     }
 
-    public enum SaveAction { TAP_SAVE, HIDE_KEYBOARD_THEN_REREAD,
-                             SCROLL_THEN_REREAD, STOP_SAVE_NOT_FOUND }
+    public enum SaveAction {
+        TAP_SAVE, HIDE_KEYBOARD_THEN_REREAD, SCROLL_THEN_REREAD, STOP_SAVE_NOT_FOUND
+    }
 
     public static final int MAX_SAVE_SEARCHES = 4;
 
-    /** Save search decision. When the keyboard covers Save (field was
-     *  focused/typed, or Save reports not visible-to-user while having
-     *  real bounds), hide the keyboard and re-read instead of gesturing
-     *  into the keyboard. Bounds-only visibility still allows tapping a
-     *  Save that merely reports visibleToUser=false when no keyboard is
-     *  involved. */
-    public static SaveAction saveAction(Node save, boolean keyboardLikely,
-                                        int searchesDone) {
+    public static SaveAction saveAction(Node save, boolean keyboardLikely, int searchesDone) {
         if (save != null && boundsVisible(save)) {
-            if (keyboardLikely && !save.visibleToUser()
-                    && searchesDone == 0) {
+            if (keyboardLikely && !save.visibleToUser() && searchesDone == 0) {
                 return SaveAction.HIDE_KEYBOARD_THEN_REREAD;
             }
             return SaveAction.TAP_SAVE;

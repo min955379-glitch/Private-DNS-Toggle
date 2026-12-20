@@ -1,23 +1,33 @@
 package com.ibrahim.privatednstoggle;
 
-/** Which option a toggle may select. The structural selection logic
- *  itself lives in DialogLogic (order mapping + real radio node);
- *  the old label-distance radio guessing was removed in v5.3 because
- *  multi-line rows put the radio centre too far from the label. */
+/** Which Private DNS dialog option a toggle may select (used by DialogLogic). */
 public final class OptionSelection {
     private OptionSelection() {}
 
-    /** The only option Turn ON / Turn OFF may ever select. */
-    public static SettingsLabels.Category targetCategory(boolean wantOn) {
-        return wantOn ? SettingsLabels.Category.PROVIDER
-                      : SettingsLabels.Category.OFF;
+    public static SettingsLabels.Category targetCategory(DnsState.Target target) {
+        if (target == DnsState.Target.ON) return SettingsLabels.Category.PROVIDER;
+        if (target == DnsState.Target.AUTOMATIC) return SettingsLabels.Category.AUTOMATIC;
+        return SettingsLabels.Category.OFF;
     }
 
-    /** True if tapping this category would violate the requested toggle.
-     *  Automatic is forbidden for both directions. */
-    public static boolean isForbidden(boolean wantOn,
+    public static SettingsLabels.Category targetCategory(boolean wantOn) {
+        return targetCategory(wantOn ? DnsState.Target.ON : DnsState.Target.OFF);
+    }
+
+    public static int targetIndex(DnsState.Target target) {
+        if (target == DnsState.Target.ON) return 2;
+        if (target == DnsState.Target.AUTOMATIC) return 1;
+        return 0;
+    }
+
+    public static boolean isForbidden(DnsState.Target target,
                                       SettingsLabels.Category c) {
         if (c == null) return true;
-        return c != targetCategory(wantOn);
+        return c != targetCategory(target);
+    }
+
+    public static boolean isForbidden(boolean wantOn,
+                                      SettingsLabels.Category c) {
+        return isForbidden(wantOn ? DnsState.Target.ON : DnsState.Target.OFF, c);
     }
 }

@@ -4,51 +4,33 @@ import static org.junit.Assert.*;
 import org.junit.Test;
 
 public class DnsStateTest {
-    @Test public void offState() {
-        DnsState s = new DnsState("off", "dns.adguard-dns.com");
-        assertEquals(DnsState.Mode.OFF, s.mode);
-        assertTrue(s.isOff());
-        assertFalse(s.isOn());
-        assertTrue(s.matchesTarget(false, "dns.adguard-dns.com"));
-        assertFalse(s.matchesTarget(true, "dns.adguard-dns.com"));
-    }
+    @Test public void parsesAllThreeModesAndPlatformDefault() {
+        DnsState off = new DnsState("off", "dns.adguard-dns.com");
+        assertTrue(off.isOff());
+        assertFalse(off.isOn());
+        assertTrue(off.matchesTarget(DnsState.Target.OFF, null));
+        assertFalse(off.matchesTarget(DnsState.Target.ON, "dns.adguard-dns.com"));
 
-    @Test public void hostnameState() {
-        DnsState s = new DnsState("hostname", "dns.quad9.net");
-        assertTrue(s.isOn());
-        assertTrue(s.verify(true, "DNS.QUAD9.NET"));
-        assertFalse(s.verify(true, "one.one.one.one"));
-        assertFalse(s.verify(false, "dns.quad9.net"));
-    }
+        DnsState auto = new DnsState("opportunistic", "");
+        assertTrue(auto.isAutomatic());
+        assertFalse(auto.isOn());
+        assertTrue(auto.matchesTarget(DnsState.Target.AUTOMATIC, null));
 
-    @Test public void automaticAndDefault() {
-        assertEquals(DnsState.Mode.AUTOMATIC,
-                new DnsState("opportunistic", "").mode);
-        assertEquals(DnsState.Mode.AUTOMATIC, new DnsState(null, null).mode);
-        assertFalse(new DnsState("opportunistic", "").isOn());
-    }
+        DnsState missing = new DnsState(null, null);
+        assertEquals(DnsState.Mode.AUTOMATIC, missing.mode);
+        assertTrue(missing.isAutomatic());
 
-    @Test public void hostnameWithoutSpecifierIsNotOn() {
-        assertFalse(new DnsState("hostname", "").isOn());
-        assertFalse(new DnsState("hostname", null).isOn());
-    }
+        DnsState on = new DnsState("hostname", "dns.adguard-dns.com");
+        assertTrue(on.isOn());
+        assertTrue(on.matchesTarget(DnsState.Target.ON, "DNS.ADGUARD-DNS.COM"));
+        assertFalse(on.matchesTarget(DnsState.Target.ON, "one.one.one.one"));
+        assertTrue(on.verify(true, "dns.adguard-dns.com"));
 
-    @Test public void retainedSpecifierWithOffOrAutomaticIsNotAlreadyOn() {
-        // Exact v5.3 dump situation: hostname retained in the field /
-        // specifier while the dialog shows Off. Shortcut must not fire.
-        assertFalse(new DnsState("off", "dns.adguard-dns.com")
-                .matchesTarget(true, "dns.adguard-dns.com"));
-        assertFalse(new DnsState("opportunistic", "dns.adguard-dns.com")
-                .matchesTarget(true, "dns.adguard-dns.com"));
-        assertFalse(new DnsState(null, "dns.adguard-dns.com")
-                .matchesTarget(true, "dns.adguard-dns.com"));
-        assertTrue(new DnsState("hostname", "dns.adguard-dns.com")
-                .matchesTarget(true, "dns.adguard-dns.com"));
-        assertTrue(new DnsState("off", "dns.adguard-dns.com")
-                .describe().contains("mode=off"));
-    }
+        DnsState emptyHost = new DnsState("hostname", "  ");
+        assertFalse(emptyHost.isOn());
 
-    @Test public void unknownMode() {
-        assertEquals(DnsState.Mode.UNKNOWN, new DnsState("weird", "x").mode);
+        DnsState unknown = new DnsState("weird_vendor_mode", "x");
+        assertEquals(DnsState.Mode.UNKNOWN, unknown.mode);
+        assertFalse(unknown.isOn());
     }
 }

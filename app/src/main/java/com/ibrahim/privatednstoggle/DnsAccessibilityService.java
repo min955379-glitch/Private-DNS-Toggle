@@ -4,10 +4,10 @@ import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.GestureDescription;
 import android.content.ClipData;
 import android.content.ClipboardManager;
-import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Path;
 import android.graphics.Rect;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -17,787 +17,747 @@ import android.view.accessibility.AccessibilityWindowInfo;
 import android.widget.Toast;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
-/** Layer 2: accessibility automation inside the Settings app only.
- *
- *  Structure-first (v5.3, see DialogLogic): the Private DNS dialog is
- *  detected by 3 radio-like nodes in one Settings window (or an editable
- *  field plus a positive button), options are mapped by on-screen order
- *  (Off, Automatic, Provider hostname), labels/view-IDs only confirm,
- *  visibility is bounds-only, and checked state comes from the real
- *  radio node. A node inside an open dialog is never tapped as the
- *  "Private DNS" settings row (the v5.2 title-tap loop). Every phase is
- *  bounded: after a few retries automation stops, leaves the dialog
- *  open, and shows which step failed. There is no silent long wait.
- *  Home is shown only after the dialog closed and the real
- *  Settings.Global state verified. Never taps Install/Update or
- *  anything outside Settings. */
+/** Layer 2 Smart Accessibility automation (Settings packages ONLY).
+ *  v6.0 upgrades:
+ *  - Synced with accessibility_config.xml (incl. Tecno, itel, Lenovo, ZTE,
+ *    and Settings Search intelligence packages).
+ *  - Uses PhoneBrandStore nav labels + Settings Search fallback when the
+ *    brand menu path differs or scrolls out of view.
+ *  - Non-blocking HostWriteLogic.StepSession driven by Handler.postDelayed()
+ *    (zero Thread.sleep, waits for frames, restores clipboard AFTER paste settles).
+ *  - Density-independent (dp) checks + DNS-window safety guard via DialogLogic.
+ *  - Supports ON, AUTOMATIC, and OFF targets.
+ *  - Real GestureResultCallback logging + cancelActive() support. */
 public class DnsAccessibilityService extends AccessibilityService {
 
-    /** Keep in sync with res/xml/accessibility_config.xml packageNames. */
-    static final Set<String> SETTINGS_PACKAGES = new HashSet<>();
-    static {
-        String[] pkgs = {
-            "com.android.settings", "com.samsung.android.settings",
-            "com.miui.settings", "com.xiaomi.settings",
-            "com.coloros.settings", "com.oppo.settings",
-            "com.realme.settings", "com.oneplus.settings",
-            "com.vivo.settings", "com.iqoo.settings",
-            "com.huawei.settings", "com.hihonor.settings",
-            "com.motorola.settings", "com.lge.settings",
-            "com.sony.settings", "com.sonymobile.settings",
-            "com.asus.settings", "com.nothing.settings",
-            "com.transsion.settings", "com.infinix.settings",
-            "com.google.android.settings"
-        };
-        for (String p : pkgs) SETTINGS_PACKAGES.add(p);
+    /** Kept in exact sync with res/xml/accessibility_config.xml. */
+    static final Set<String> SETTINGS_PACKAGES = new HashSet<>(Arrays.asList(
+            "com.android.settings",
+            "com.samsung.android.settings",
+            "com.miui.settings",
+            "com.xiaomi.settings",
+            "com.coloros.settings",
+            "com.oppo.settings",
+            "com.realme.settings",
+            "com.oneplus.settings",
+            "com.vivo.settings",
+            "com.iqoo.settings",
+            "com.huawei.settings",
+            "com.hihonor.settings",
+            "com.motorola.settings",
+            "com.lge.settings",
+            "com.sony.settings",
+            "com.sonymobile.settings",
+            "com.asus.settings",
+            "com.nothing.settings",
+            "com.transsion.settings",
+            "com.infinix.settings",
+            "com.tecno.settings",
+            "com.itel.settings",
+            "com.lenovo.settings",
+            "com.zte.settings",
+            "com.nubia.settings",
+            "com.google.android.settings",
+            "com.android.settings.intelligence",
+            "com.google.android.settings.intelligence"));
+
+    private static volatile DnsAccessibilityService instance;
+    public static boolean isConnected() { return instance != null; }
+
+    public static void cancelActive() {
+        DnsAccessibilityService svc = instance;
+        if (svc != null) svc.finishRun(null);
     }
 
-    static final long PENDING_FRESH_MS = 120_000;
-    static final int MAX_STEPS = 120;
-    static final int MAX_DIALOG_READS = 4;
-    static final int MAX_FIELD_WAITS = 6;
-    static final int MAX_WRITE_TRIES = 2;
-    static final int MAX_SAVE_TAPS = 4;
-    static final int MAX_VERIFY_READS = 4;
-    static final int MAX_ROW_TAPS = 4;
-    static final int MAX_NAV_TAPS = 12;
-    static final int MAX_SCROLLS = 10;
-    static final int MAX_BACKS = 3;
-    static final int MAX_NO_ROOTS = 6;
-
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private boolean running;
-    private boolean wantOn;
-    private String wantHost = "";
-    private long lastRowTapAt;
-    private long lastNavTapAt;
-    private String lastNavLabel = "";
-    private int steps, noRoots, dialogBadReads, optionAttempts;
-    private int fieldWaits, writeTries, saveSearches, saveTaps;
-    private int verifyReads, rowTaps, navTaps, scrolls, backs;
-    private int initialCheckedIndex = -2;
-    private boolean targetWasChecked;
+    private long lastActionAt;
+    private int navScrolls;
+    private int optionAttempts;
+    private int saveSearches;
+    private int searchStage; // 0=not tried, 1=tapped trigger, 2=typed query
+    private boolean saveClicked;
+    private boolean dumpedOnce;
+    private boolean stoppedThisRun;
+    private long runStartedAt;
+    private final Set<String> visitedNav = new HashSet<>();
+    private HostWriteLogic.StepSession writeSession;
+    private ClipData savedClipboard;
+    private boolean clipboardModified;
+    private long writeTickScheduledAt;
 
-    /** Real running state: set in onServiceConnected, cleared in
-     *  onUnbind/onDestroy. The enabled-services setting alone can say
-     *  ON while the service is not actually running after an update. */
-    private static volatile boolean connected;
-    public static boolean isConnected() { return connected; }
-    @Override public void onServiceConnected() { connected = true; }
-    @Override public boolean onUnbind(android.content.Intent intent) {
-        connected = false;
+    private final Runnable tickRunnable = () -> {
+        if (pendingTarget() == null) return;
+        step();
+    };
+
+    private float density() {
+        return getResources().getDisplayMetrics().density;
+    }
+
+    private int dp(int v) {
+        return Math.round(v * density());
+    }
+
+    @Override
+    protected void onServiceConnected() {
+        super.onServiceConnected();
+        instance = this;
+        DebugLog.add(this, "accessibility service connected");
+    }
+
+    @Override
+    public boolean onUnbind(android.content.Intent intent) {
+        restoreClipboardLater(0);
+        instance = null;
         return super.onUnbind(intent);
     }
 
-    private final Runnable stepRunnable = () -> {
-        if (!running) return;
-        try {
-            step();
-        } catch (Exception e) {
-            DebugLog.add(this, "unexpected error: " + e);
-            finish(false, getString(R.string.stopped_unexpected));
-        }
-    };
-
     @Override
-    public void onAccessibilityEvent(AccessibilityEvent event) {
-        CharSequence pkg = event.getPackageName();
-        if (pkg == null || !SETTINGS_PACKAGES.contains(pkg.toString())) return;
-        if (running) {
-            scheduleStep(300); // window changed: re-read the new screen
-            return;
-        }
-        SharedPreferences p = Prefs.get(this);
-        String pending = p.getString(Prefs.KEY_PENDING, null);
-        if (pending == null) return;
-        if (System.currentTimeMillis() - p.getLong(Prefs.KEY_PENDING_AT, 0)
-                > PENDING_FRESH_MS) {
-            p.edit().remove(Prefs.KEY_PENDING)
-                    .remove(Prefs.KEY_ACTIVE_AT).apply();
-            return;
-        }
-        p.edit().remove(Prefs.KEY_PENDING).apply();
-        wantOn = "on".equals(pending);
-        String host = p.getString(Prefs.KEY_PENDING_HOST, null);
-        wantHost = (host != null && DnsProfiles.isValidHostname(host))
-                ? host : Prefs.host(this);
-        running = true;
-        steps = noRoots = dialogBadReads = optionAttempts = 0;
-        fieldWaits = writeTries = saveSearches = saveTaps = 0;
-        verifyReads = rowTaps = navTaps = scrolls = backs = 0;
-        initialCheckedIndex = -2;
-        targetWasChecked = false;
-        lastNavLabel = "";
-        lastRowTapAt = 0;
-        DebugLog.add(this, "service started pending=" + pending
-                + " host=" + wantHost);
-        scheduleStep(300);
+    public void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
+        restoreClipboardNow();
+        instance = null;
+        super.onDestroy();
     }
 
     @Override
     public void onInterrupt() {}
 
     @Override
-    public void onDestroy() {
-        connected = false;
-        running = false;
-        handler.removeCallbacks(stepRunnable);
-        super.onDestroy();
+    public void onAccessibilityEvent(AccessibilityEvent event) {
+        if (event == null) return;
+        CharSequence pkg = event.getPackageName();
+        if (pkg == null || !SETTINGS_PACKAGES.contains(pkg.toString())) return;
+
+        SharedPreferences p = Prefs.get(this);
+        DnsState.Target target = pendingTarget();
+        if (target == null) return;
+
+        long started = p.getLong(Prefs.KEY_PENDING_AT, 0);
+        if (started != runStartedAt) {
+            runStartedAt = started;
+            navScrolls = 0;
+            optionAttempts = 0;
+            saveSearches = 0;
+            searchStage = 0;
+            saveClicked = false;
+            dumpedOnce = false;
+            stoppedThisRun = false;
+            visitedNav.clear();
+            writeSession = null;
+            writeTickScheduledAt = 0;
+            restoreClipboardNow();
+            DebugLog.add(this, "service accepted run target=" + target
+                    + " host=" + p.getString(Prefs.KEY_PENDING_HOST, "")
+                    + " pkg=" + pkg);
+        }
+        if (stoppedThisRun) return;
+        if (System.currentTimeMillis() - started > 45_000) {
+            DebugLog.add(this, "timeout after 45s without verifying target");
+            stopFailed(R.string.auto_timeout);
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (writeTickScheduledAt > now) return;
+        if (now - lastActionAt < 380) return;
+        step();
     }
 
-    private void scheduleStep(long delayMs) {
-        handler.removeCallbacks(stepRunnable);
-        handler.postDelayed(stepRunnable, delayMs);
+    private DnsState.Target pendingTarget() {
+        SharedPreferences p = Prefs.get(this);
+        long started = p.getLong(Prefs.KEY_PENDING_AT, 0);
+        if (System.currentTimeMillis() - started > 50_000) return null;
+        return Prefs.parsePendingTarget(p.getString(Prefs.KEY_PENDING, null));
     }
 
-    private void finish(boolean ok, String msg) {
-        running = false;
-        handler.removeCallbacks(stepRunnable);
-        Prefs.get(this).edit()
-                .remove(Prefs.KEY_PENDING)
-                .remove(Prefs.KEY_ACTIVE_AT)
-                .apply();
-        DebugLog.add(this, "finish ok=" + ok + " msg=" + msg);
-        Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
-        DnsWidget.updateAll(this);
-        if (ok) performGlobalAction(GLOBAL_ACTION_HOME);
-        // On failure the dialog/screen is left open to finish manually.
+    private void scheduleTick(long delayMs) {
+        long at = System.currentTimeMillis() + delayMs;
+        writeTickScheduledAt = at;
+        handler.removeCallbacks(tickRunnable);
+        handler.postDelayed(tickRunnable, delayMs);
     }
 
     private void step() {
-        if (++steps > MAX_STEPS) {
-            finish(false, getString(R.string.stopped_too_many_steps));
-            return;
-        }
-        // Real-state shortcut / verify-after-change. Home only from here
-        // (finish(true)) or not at all.
-        DnsState real = DnsController.readState(this);
-        if (real.verify(wantOn, wantHost)) {
-            DebugLog.add(this, "real state verified " + real.describe());
-            finish(true, wantOn
-                    ? getString(R.string.done_on, Prefs.profileName(this))
-                    : getString(R.string.done_off));
+        DnsState.Target target = pendingTarget();
+        if (target == null || stoppedThisRun) return;
+        SharedPreferences p = Prefs.get(this);
+        String host = p.getString(Prefs.KEY_PENDING_HOST, Prefs.host(this));
+
+        if (DnsController.readState(this).matchesTarget(target, host)) {
+            DebugLog.add(this, "verified real state matches target=" + target);
+            finishRun(doneMessage(target));
             return;
         }
 
-        List<ANode> roots = snapshotRoots();
-        if (roots.isEmpty()) {
-            if (++noRoots >= MAX_NO_ROOTS) {
-                finish(false, getString(R.string.stopped_no_settings_screen));
-                return;
-            }
-            DebugLog.add(this, "no Settings window yet try=" + noRoots);
-            scheduleStep(800);
-            return;
-        }
-        noRoots = 0;
-        DebugLog.dump(this, structureDump(roots));
-
-        DialogLogic.Dialog dialog = DialogLogic.detect(asNodes(roots));
-        if (dialog != null) {
-            handleDialog(dialog);
-            return;
+        List<AccessibilityNodeInfo> rawRoots = collectRoots();
+        if (rawRoots.isEmpty()) return;
+        List<DialogLogic.Node> roots = new ArrayList<>();
+        for (int i = 0; i < rawRoots.size(); i++) {
+            roots.add(wrap(rawRoots.get(i), null, i));
         }
 
-        // Dialog closed after Save (or after selecting in an auto-apply
-        // dialog): short bounded grace for the real state, then honest
-        // failure. Never Home on an unverified change.
-        if (saveTaps > 0 || targetWasChecked) {
-            if (++verifyReads <= MAX_VERIFY_READS) {
-                DebugLog.add(this, "dialog gone, verifying real state try="
-                        + verifyReads);
-                scheduleStep(1000);
-                return;
-            }
-            finish(false, getString(R.string.stopped_verify_after_save));
+        if (!dumpedOnce) {
+            dumpedOnce = true;
+            DebugLog.dump(this, dumpTree(roots));
+        }
+
+        // Priority 1: Private DNS dialog/page already open.
+        DialogLogic.Dialog d = DialogLogic.detect(roots, density());
+        if (d != null && d.hasThreeOptions()) {
+            handleDialog(d, target, host);
             return;
         }
 
-        // Not in the dialog: find the "Private DNS" row. DialogLogic
-        // guarantees a dialog/title node is never treated as the row.
-        ANode row = findPrivateDnsRow(roots);
+        // Priority 2: If we tapped Save and dialog closed, verify state shortly.
+        if (saveClicked) {
+            scheduleTick(500);
+            return;
+        }
+
+        // Priority 3: "Private DNS" row visible on current screen.
+        AccessibilityNodeInfo row = findPrivateDnsRow(rawRoots);
         if (row != null) {
-            if (System.currentTimeMillis() - lastRowTapAt < 3000) {
-                scheduleStep(1000); // dialog/page is opening
-                return;
-            }
-            if (rowTaps >= MAX_ROW_TAPS) {
-                finish(false, getString(R.string.stopped_could_not_open_dialog));
-                return;
-            }
-            rowTaps++;
-            lastRowTapAt = System.currentTimeMillis();
-            DebugLog.add(this, "tap Private DNS row try=" + rowTaps
-                    + " text=" + row.text() + " bounds=" + row.bounds());
-            tapNodeOrGesture(row);
-            scheduleStep(1500);
+            DebugLog.add(this, "clicking Private DNS row: " + labelOf(row));
+            lastActionAt = System.currentTimeMillis();
+            clickNodeOrAncestor(row);
+            scheduleTick(600);
             return;
         }
 
-        for (String label : SettingsLabels.NAV) {
-            if (label.equals(lastNavLabel)
-                    && System.currentTimeMillis() - lastNavTapAt < 4000) {
-                continue;
-            }
-            ANode nav = findByExactLabel(roots, label);
-            if (nav != null) {
-                if (navTaps >= MAX_NAV_TAPS) break;
-                navTaps++;
-                DebugLog.add(this, "tap nav row " + label + " try=" + navTaps);
-                tapNodeOrGesture(nav);
-                lastNavLabel = label;
-                lastNavTapAt = System.currentTimeMillis();
-                scrolls = 0;
-                scheduleStep(1500);
+        // Priority 4: If Settings Search box is open (stage 1 -> type keyword).
+        if (searchStage == 1) {
+            DialogLogic.Node searchField = DialogLogic.findSearchField(roots);
+            if (searchField instanceof Wrap) {
+                PhoneBrandMap map = PhoneBrandStore.get(this);
+                String kw = map.preferredSearchKeyword(
+                        Locale.getDefault().toLanguageTag());
+                DebugLog.add(this, "typing search keyword: " + kw);
+                Bundle b = new Bundle();
+                b.putCharSequence(
+                        AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, kw);
+                ((Wrap) searchField).info.performAction(
+                        AccessibilityNodeInfo.ACTION_FOCUS);
+                ((Wrap) searchField).info.performAction(
+                        AccessibilityNodeInfo.ACTION_SET_TEXT, b);
+                searchStage = 2;
+                lastActionAt = System.currentTimeMillis();
+                scheduleTick(700);
                 return;
             }
         }
 
-        if (scrolls < MAX_SCROLLS) {
-            scrolls++;
-            if (!scrollForward(roots)) swipeScreen();
-            scheduleStep(1200);
+        // Priority 5: Brand-specific submenu path step (skip already visited).
+        PhoneBrandMap.BrandProfile brand = PhoneBrandStore.currentBrand(this);
+        AccessibilityNodeInfo nav = findNavRow(rawRoots, brand.navLabels);
+        if (nav != null) {
+            String lbl = SettingsLabels.normalize(labelOf(nav));
+            visitedNav.add(lbl);
+            DebugLog.add(this, "navigating into submenu: " + labelOf(nav));
+            lastActionAt = System.currentTimeMillis();
+            clickNodeOrAncestor(nav);
+            navScrolls = 0;
+            scheduleTick(600);
             return;
         }
-        if (backs < MAX_BACKS) {
-            backs++;
-            scrolls = 0;
-            lastNavLabel = "";
-            performGlobalAction(GLOBAL_ACTION_BACK);
-            scheduleStep(1500);
+
+        // Priority 6: Try Settings Search fallback before endless scrolling.
+        if (searchStage == 0) {
+            DialogLogic.Node searchBtn = DialogLogic.findSearchTrigger(roots);
+            if (searchBtn instanceof Wrap) {
+                DebugLog.add(this, "opening Settings search fallback");
+                lastActionAt = System.currentTimeMillis();
+                searchStage = 1;
+                clickNodeOrAncestor(((Wrap) searchBtn).info);
+                scheduleTick(650);
+                return;
+            }
+        }
+
+        // Priority 7: Scroll down to reveal hidden rows.
+        if (navScrolls < 4) {
+            navScrolls++;
+            DebugLog.add(this, "scroll screen #" + navScrolls);
+            lastActionAt = System.currentTimeMillis();
+            if (!scrollFirstScrollable(rawRoots)) {
+                swipeScreen(0.75f, 0.30f);
+            }
+            scheduleTick(550);
             return;
         }
-        finish(false, getString(R.string.automation_not_found));
+
+        DebugLog.add(this, "could not find Private DNS row after nav + search + scrolls");
+        stopFailed(R.string.auto_could_not_find);
     }
 
-    private void handleDialog(DialogLogic.Dialog dialog) {
-        int checked = dialog.checkedIndex();
-        DebugLog.add(this, "dialog window=" + dialog.window
-                + " byStructure=" + dialog.byStructure
-                + " kind=" + dialog.optionKind
-                + " options=" + dialog.options.size()
-                + " radios=" + dialog.radios.size()
-                + " checkedIndex=" + checked
-                + " labels=" + dialog.labelCategories
-                + " labelDisagreesWithOrder=" + dialog.labelDisagreesWithOrder
-                + " editable=" + (dialog.editable != null
-                        ? "enabled=" + dialog.editable.enabled() : "null")
-                + " save=" + (dialog.save != null));
-        if (dialog.labelDisagreesWithOrder) {
-            DebugLog.add(this, "labels disagree with order; trusting order "
-                    + "(Off, Automatic, Provider)");
-        }
-        if (!dialog.hasThreeOptions()) {
-            // Named, bounded failure — never a silent retry loop, and
-            // never fall through to tapping the dialog title.
-            if (++dialogBadReads >= MAX_DIALOG_READS) {
-                finish(false, getString(wantOn
-                        ? R.string.stopped_could_not_select_provider
-                        : R.string.stopped_could_not_select_off));
-                return;
-            }
-            DebugLog.add(this, "dialog without 3 options, re-read try="
-                    + dialogBadReads);
-            scheduleStep(800);
-            return;
-        }
-        dialogBadReads = 0;
-        if (initialCheckedIndex == -2) initialCheckedIndex = checked;
-        int targetIndex = dialog.targetIndex(wantOn);
-        // Never silently leave a different option selected by our tap.
-        if (optionAttempts > 0 && checked >= 0
-                && initialCheckedIndex >= 0
-                && checked != initialCheckedIndex
-                && checked != targetIndex) {
-            DebugLog.add(this, "wrong option became checked index=" + checked
-                    + " initial=" + initialCheckedIndex);
-            finish(false, getString(R.string.stopped_wrong_option,
-                    DialogLogic.Dialog.categoryForIndex(checked).name()));
+    private void handleDialog(DialogLogic.Dialog d, DnsState.Target target, String host) {
+        if (saveClicked) {
+            scheduleTick(500);
             return;
         }
 
-        // 1) Select ONLY the target option (3rd for ON, 1st for OFF).
-        // Row mode with no readable Selected markers: after clicking
-        // the exact target row + both gestures, OFF proceeds to Save
-        // and real-state verification decides (ON is gated by the
-        // hostname field becoming enabled instead).
-        boolean selectionUnverifiable = dialog.rowMode()
-                && !dialog.selectionKnown() && optionAttempts >= 3
-                && !wantOn;
-        if (selectionUnverifiable) {
-            DebugLog.add(this, "row selection marker unreadable after "
-                    + optionAttempts + " attempts on target row; "
-                    + "proceeding to Save + real-state verify");
-        }
-        if (!dialog.targetChecked(wantOn) && !selectionUnverifiable) {
+        // 1) Make sure the target option (Off / Automatic / Provider) is selected.
+        if (!d.targetChecked(target)) {
             if (!DialogLogic.shouldRetryOption(optionAttempts)) {
-                finish(false, getString(wantOn
-                        ? R.string.stopped_could_not_select_provider
-                        : R.string.stopped_could_not_select_off));
+                DebugLog.add(this, "option selection retries exhausted");
+                stopFailed(R.string.auto_could_not_select);
                 return;
             }
             optionAttempts++;
-            DialogLogic.TapMethod method = DialogLogic.tapMethod(
-                    optionAttempts, dialog.rowMode());
-            ANode target = (ANode) dialog.targetOption(wantOn);
-            DebugLog.add(this, "select target index=" + targetIndex
-                    + " attempt=" + optionAttempts + " method=" + method
-                    + " kind=" + dialog.optionKind
-                    + " bounds=" + target.bounds()
-                    + " id=" + target.viewId()
-                    + " text=" + target.text());
-            boolean acted = false;
-            switch (method) {
-                case RADIO_CLICK:
-                case OPTION_ROW_CLICK:
-                    acted = target.info.performAction(
-                            AccessibilityNodeInfo.ACTION_CLICK);
-                    break;
-                case ROW_CLICK: {
-                    DialogLogic.Node row =
-                            DialogLogic.clickableRowParent(target);
-                    if (row != null) {
-                        acted = ((ANode) row).info.performAction(
-                                AccessibilityNodeInfo.ACTION_CLICK);
-                    }
-                    break;
-                }
-                case RADIO_GESTURE:
-                case ROW_GESTURE_CENTRE:
-                    gesture(target.centerX(), target.centerY());
-                    acted = true;
-                    break;
-                case ROW_GESTURE_LEFT:
-                    gesture(DialogLogic.rowGestureLeftX(target),
-                            DialogLogic.rowGestureY(target));
-                    acted = true;
-                    break;
+            DialogLogic.Node opt = d.targetOption(target);
+            DialogLogic.TapMethod method =
+                    DialogLogic.tapMethod(optionAttempts, d.rowMode());
+            DebugLog.add(this, "option attempt #" + optionAttempts
+                    + " target=" + target + " method=" + method);
+            lastActionAt = System.currentTimeMillis();
+            if (opt instanceof Wrap) {
+                performOptionTap(((Wrap) opt).info, opt, method);
             }
-            DebugLog.add(this, "tap acted=" + acted
-                    + "; re-reading screen to verify checked");
-            scheduleStep(900); // re-read before any retry
+            scheduleTick(520);
             return;
         }
-        targetWasChecked = true;
 
-        // 2) ON: hostname field, only after the provider radio is checked.
-        ANode field = (ANode) dialog.editable;
-        if (wantOn) {
-            String hint = field == null ? null : field.hint();
-            DialogLogic.FieldAction action =
-                    DialogLogic.fieldAction(field, hint, wantHost);
-            DebugLog.add(this, "field action=" + action
-                    + " text=" + (field == null ? null : field.text())
-                    + " hint=" + hint);
-            switch (action) {
-                case NO_FIELD:
-                    if (++fieldWaits >= MAX_FIELD_WAITS) {
-                        finish(false, getString(
-                                R.string.stopped_no_hostname_field));
-                        return;
-                    }
-                    scheduleStep(800);
-                    return;
-                case WAIT_ENABLED:
-                    if (++fieldWaits >= MAX_FIELD_WAITS) {
-                        finish(false, getString(
-                                R.string.stopped_field_disabled));
-                        return;
-                    }
-                    DebugLog.add(this, "field disabled, waiting try="
-                            + fieldWaits);
-                    scheduleStep(800);
-                    return;
-                case TYPE:
-                    fieldWaits = 0;
-                    if (writeTries >= MAX_WRITE_TRIES) {
-                        finish(false, getString(
-                                R.string.stopped_could_not_type));
-                        return;
-                    }
-                    writeTries++;
-                    boolean wrote = writeHost(field);
-                    DebugLog.add(this, "writeHost try=" + writeTries
-                            + " result=" + wrote);
-                    scheduleStep(900); // re-read + read-back verify
-                    return;
-                case SKIP_ALREADY_SET:
-                    fieldWaits = 0;
-                    break; // correct hostname already there: do not retype
+        // 2) For ON target, fill hostname using non-blocking StepSession.
+        if (target == DnsState.Target.ON) {
+            if (d.editable == null) {
+                scheduleTick(450);
+                return;
             }
+            if (!d.editable.enabled()) {
+                DebugLog.add(this, "waiting for hostname field to become enabled");
+                scheduleTick(450);
+                return;
+            }
+            AccessibilityNodeInfo edit = ((Wrap) d.editable).info;
+            String curText = textOf(edit);
+            String hint = hintOf(edit);
+            if (writeSession == null || !writeSession.host.equals(host)) {
+                writeSession = new HostWriteLogic.StepSession(host);
+            }
+            HostWriteLogic.StepOp op = writeSession.next(curText, hint);
+            DebugLog.add(this, "writeStep cycle=" + writeSession.cycle()
+                    + " op=" + op + " cur=" + curText);
+            if (op == HostWriteLogic.StepOp.FAILED) {
+                stopFailed(R.string.auto_could_not_type);
+                return;
+            }
+            if (op != HostWriteLogic.StepOp.DONE) {
+                lastActionAt = System.currentTimeMillis();
+                runWriteOp(edit, op, host);
+                scheduleTick(op == HostWriteLogic.StepOp.PASTE_ONCE ? 450 : 320);
+                return;
+            }
+            // Exact match achieved! Schedule delayed clipboard restore so paste is done.
+            if (clipboardModified) restoreClipboardLater(2000);
         }
 
-        // 3) Save: button1 / Save label / right-most dialog button.
-        boolean keyboardLikely = writeTries > 0
-                || (field != null && field.info.isFocused());
-        ANode save = (ANode) dialog.save;
-        DialogLogic.SaveAction saveAction =
-                DialogLogic.saveAction(save, keyboardLikely, saveSearches);
-        DebugLog.add(this, "save action=" + saveAction
-                + " searches=" + saveSearches + " taps=" + saveTaps
-                + " keyboardLikely=" + keyboardLikely);
-        switch (saveAction) {
-            case HIDE_KEYBOARD_THEN_REREAD:
-                saveSearches++;
-                if (field != null) {
-                    field.info.performAction(
-                            AccessibilityNodeInfo.ACTION_CLEAR_FOCUS);
-                } else {
-                    performGlobalAction(GLOBAL_ACTION_BACK);
-                }
-                scheduleStep(900);
-                return;
-            case SCROLL_THEN_REREAD:
-                saveSearches++;
-                if (!scrollForward(snapshotRoots())) swipeScreen();
-                scheduleStep(1000);
-                return;
-            case STOP_SAVE_NOT_FOUND:
-                finish(false, getString(R.string.stopped_save_not_found));
-                return;
-            case TAP_SAVE:
-                if (saveTaps >= MAX_SAVE_TAPS) {
-                    finish(false, getString(
-                            R.string.stopped_save_not_closed));
-                    return;
-                }
-                saveTaps++;
-                boolean clicked = save.info.performAction(
-                        AccessibilityNodeInfo.ACTION_CLICK);
-                if (!clicked && save.clickableAncestor() != null) {
-                    clicked = save.clickableAncestor().info.performAction(
-                            AccessibilityNodeInfo.ACTION_CLICK);
-                }
-                if (!clicked && !keyboardLikely) {
-                    gesture(save.centerX(), save.centerY());
-                    clicked = true;
-                }
-                DebugLog.add(this, "tap Save try=" + saveTaps
-                        + " clicked=" + clicked);
-                // Next step: dialog-closed + real-state verification;
-                // Home only after both pass.
-                scheduleStep(1500);
-                return;
+        // 3) Tap Save / OK.
+        boolean keyboardLikely = target == DnsState.Target.ON && d.editable != null;
+        DialogLogic.SaveAction sa =
+                DialogLogic.saveAction(d.save, keyboardLikely, saveSearches);
+        if (sa == DialogLogic.SaveAction.TAP_SAVE && d.save instanceof Wrap) {
+            DebugLog.add(this, "tapping Save button: " + d.save.text());
+            saveClicked = true;
+            lastActionAt = System.currentTimeMillis();
+            clickNodeOrAncestor(((Wrap) d.save).info);
+            scheduleTick(700);
+            return;
+        }
+        saveSearches++;
+        if (sa == DialogLogic.SaveAction.HIDE_KEYBOARD_THEN_REREAD) {
+            DebugLog.add(this, "hiding keyboard to expose Save (#" + saveSearches + ")");
+            lastActionAt = System.currentTimeMillis();
+            performGlobalAction(GLOBAL_ACTION_BACK);
+            scheduleTick(600);
+        } else if (sa == DialogLogic.SaveAction.SCROLL_THEN_REREAD) {
+            DebugLog.add(this, "scrolling dialog for Save (#" + saveSearches + ")");
+            lastActionAt = System.currentTimeMillis();
+            swipeScreen(0.65f, 0.35f);
+            scheduleTick(600);
+        } else {
+            DebugLog.add(this, "Save button not found after retries");
+            stopFailed(R.string.auto_could_not_save);
         }
     }
 
-    // ---- snapshot adapter ---------------------------------------------
-
-    /** AccessibilityNodeInfo adapted to DialogLogic.Node. Children and
-     *  bounds are captured once per read; every retry re-reads fresh. */
-    static final class ANode implements DialogLogic.Node {
-        final AccessibilityNodeInfo info;
-        final ANode parent;
-        final int window;
-        final Rect rect = new Rect();
-        final List<DialogLogic.Node> kids = new ArrayList<>();
-
-        ANode(AccessibilityNodeInfo info, ANode parent, int window) {
-            this.info = info;
-            this.parent = parent;
-            this.window = window;
-            info.getBoundsInScreen(rect);
-        }
-
-        public String text() {
-            CharSequence t = info.getText();
-            if (t != null && t.length() > 0) return t.toString();
-            CharSequence d = info.getContentDescription();
-            return d == null ? null : d.toString();
-        }
-        public String hint() {
-            CharSequence h = info.getHintText();
-            return h == null ? null : h.toString();
-        }
-        public String viewId() { return info.getViewIdResourceName(); }
-        public String className() {
-            CharSequence c = info.getClassName();
-            return c == null ? null : c.toString();
-        }
-        public boolean checkable() { return info.isCheckable(); }
-        public boolean checked() { return info.isChecked(); }
-        public boolean editable() { return info.isEditable(); }
-        public boolean clickable() { return info.isClickable(); }
-        public boolean enabled() { return info.isEnabled(); }
-        public boolean visibleToUser() { return info.isVisibleToUser(); }
-        public int left() { return rect.left; }
-        public int top() { return rect.top; }
-        public int right() { return rect.right; }
-        public int bottom() { return rect.bottom; }
-        public int window() { return window; }
-        public DialogLogic.Node parent() { return parent; }
-        public List<DialogLogic.Node> children() { return kids; }
-        String bounds() { return rect.toShortString(); }
-        int centerX() { return rect.centerX(); }
-        int centerY() { return rect.centerY(); }
-
-        /** Nearest clickable ancestor with a row-sized height, so a tap
-         *  never climbs into a whole list/dialog container. */
-        ANode clickableAncestor() {
-            ANode p = parent;
-            for (int i = 0; i < 4 && p != null; i++) {
-                if (p.clickable() && p.rect.height() <= 600) return p;
-                p = p.parent;
+    private void runWriteOp(AccessibilityNodeInfo edit,
+                            HostWriteLogic.StepOp op, String host) {
+        edit.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
+        switch (op) {
+            case CLEAR:
+            case CLEAR_FOR_PASTE: {
+                selectAll(edit);
+                Bundle b = new Bundle();
+                b.putCharSequence(
+                        AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "");
+                edit.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
+                break;
             }
-            return null;
+            case SET_HOST: {
+                selectAll(edit);
+                Bundle b = new Bundle();
+                b.putCharSequence(
+                        AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, host);
+                edit.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
+                break;
+            }
+            case PASTE_ONCE: {
+                putHostOnClipboard(host);
+                selectAll(edit);
+                edit.performAction(AccessibilityNodeInfo.ACTION_PASTE);
+                restoreClipboardLater(2000);
+                break;
+            }
+            default:
+                break;
         }
     }
 
-    private List<ANode> snapshotRoots() {
-        List<ANode> roots = new ArrayList<>();
+    private void selectAll(AccessibilityNodeInfo edit) {
+        String t = textOf(edit);
+        Bundle sel = new Bundle();
+        sel.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, 0);
+        sel.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT,
+                t == null ? 0 : t.length());
+        edit.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, sel);
+    }
+
+    private void putHostOnClipboard(String host) {
         try {
-            List<AccessibilityWindowInfo> windows = getWindows();
-            if (windows != null) {
-                for (AccessibilityWindowInfo w : windows) {
-                    AccessibilityNodeInfo r = w.getRoot();
-                    if (r != null && r.getPackageName() != null
-                            && SETTINGS_PACKAGES.contains(
-                                    r.getPackageName().toString())) {
-                        roots.add(build(r, null, w.getId(),
-                                new int[]{3000}));
-                    }
-                }
+            ClipboardManager cm = (ClipboardManager)
+                    getSystemService(CLIPBOARD_SERVICE);
+            if (cm == null) return;
+            if (!clipboardModified) {
+                savedClipboard = cm.getPrimaryClip();
+                clipboardModified = true;
+            }
+            cm.setPrimaryClip(ClipData.newPlainText("dns_host", host));
+        } catch (Exception ignored) {}
+    }
+
+    private void restoreClipboardLater(long delayMs) {
+        if (!clipboardModified) return;
+        handler.postDelayed(this::restoreClipboardNow, Math.max(0, delayMs));
+    }
+
+    private void restoreClipboardNow() {
+        if (!clipboardModified) return;
+        try {
+            ClipboardManager cm = (ClipboardManager)
+                    getSystemService(CLIPBOARD_SERVICE);
+            if (cm != null && savedClipboard != null) {
+                cm.setPrimaryClip(savedClipboard);
             }
         } catch (Exception ignored) {}
-        if (roots.isEmpty()) {
-            AccessibilityNodeInfo r = getRootInActiveWindow();
-            if (r != null && r.getPackageName() != null
-                    && SETTINGS_PACKAGES.contains(
-                            r.getPackageName().toString())) {
-                roots.add(build(r, null, 0, new int[]{3000}));
+        savedClipboard = null;
+        clipboardModified = false;
+    }
+
+    private void performOptionTap(AccessibilityNodeInfo info,
+                                  DialogLogic.Node node,
+                                  DialogLogic.TapMethod method) {
+        switch (method) {
+            case RADIO_CLICK:
+            case OPTION_ROW_CLICK:
+                clickNodeOrAncestor(info);
+                break;
+            case ROW_CLICK: {
+                DialogLogic.Node row = DialogLogic.clickableRowParent(node);
+                if (row instanceof Wrap) {
+                    ((Wrap) row).info.performAction(
+                            AccessibilityNodeInfo.ACTION_CLICK);
+                } else {
+                    clickNodeOrAncestor(info);
+                }
+                break;
             }
+            case RADIO_GESTURE:
+            case ROW_GESTURE_CENTRE:
+                gestureTap((node.left() + node.right()) / 2f,
+                        DialogLogic.rowGestureY(node, density()));
+                break;
+            case ROW_GESTURE_LEFT:
+                gestureTap(DialogLogic.rowGestureLeftX(node, density()),
+                        DialogLogic.rowGestureY(node, density()));
+                break;
         }
-        return roots;
     }
 
-    private ANode build(AccessibilityNodeInfo info, ANode parent,
-                        int window, int[] budget) {
-        ANode node = new ANode(info, parent, window);
-        if (budget[0]-- <= 0) return node;
-        for (int i = 0; i < info.getChildCount(); i++) {
-            AccessibilityNodeInfo child = info.getChild(i);
-            if (child != null) node.kids.add(build(child, node, window, budget));
-        }
-        return node;
-    }
-
-    private static List<DialogLogic.Node> asNodes(List<ANode> roots) {
-        return new ArrayList<DialogLogic.Node>(roots);
-    }
-
-    private ANode findPrivateDnsRow(List<ANode> roots) {
-        List<DialogLogic.Node> nodes = DialogLogic.flatten(asNodes(roots));
-        ANode best = null;
-        for (DialogLogic.Node n : nodes) {
-            ANode a = (ANode) n;
-            if (!DialogLogic.boundsVisible(a) || a.editable()
-                    || a.checkable()) continue;
-            boolean match = SettingsLabels.isPrivateDnsRow(a.text())
-                    || SettingsLabels.classifyViewId(a.viewId())
-                            == SettingsLabels.Category.PRIVATE_DNS;
-            if (!match) continue;
-            // Never a node inside an open dialog (title-tap loop guard).
-            if (DialogLogic.isInsideDialog(asNodes(roots), a)) return null;
-            if (best == null
-                    || (a.visibleToUser() && !best.visibleToUser())
-                    || (a.visibleToUser() == best.visibleToUser()
-                        && area(a) < area(best))) {
-                best = a;
+    private void gestureTap(float x, float y) {
+        Path path = new Path();
+        path.moveTo(x, y);
+        GestureDescription gd = new GestureDescription.Builder()
+                .addStroke(new GestureDescription.StrokeDescription(path, 0, 60))
+                .build();
+        boolean dispatched = dispatchGesture(gd, new GestureResultCallback() {
+            @Override
+            public void onCompleted(GestureDescription desc) {
+                DebugLog.add(DnsAccessibilityService.this,
+                        "gesture completed (" + Math.round(x) + "," + Math.round(y) + ")");
             }
-        }
-        return best;
-    }
 
-    private ANode findByExactLabel(List<ANode> roots, String label) {
-        String want = SettingsLabels.normalize(label);
-        ANode best = null;
-        for (DialogLogic.Node n : DialogLogic.flatten(asNodes(roots))) {
-            ANode a = (ANode) n;
-            if (!DialogLogic.boundsVisible(a) || a.editable()) continue;
-            String t = a.text();
-            if (t == null || !want.equals(SettingsLabels.normalize(t))) {
-                continue;
+            @Override
+            public void onCancelled(GestureDescription desc) {
+                DebugLog.add(DnsAccessibilityService.this,
+                        "gesture cancelled (" + Math.round(x) + "," + Math.round(y) + ")");
             }
-            if (best == null
-                    || (a.visibleToUser() && !best.visibleToUser())) {
-                best = a;
-            }
-        }
-        return best;
-    }
-
-    private static long area(ANode a) {
-        return (long) a.rect.width() * a.rect.height();
-    }
-
-    /** Fresh hostname-field node: re-read the screen for every field
-     *  operation so bounds/text/selection are never stale (the v5.4
-     *  duplication bug reused a stale selection bundle). */
-    private ANode freshField(String viewId) {
-        ANode fallback = null;
-        for (DialogLogic.Node n
-                : DialogLogic.flatten(asNodes(snapshotRoots()))) {
-            ANode a = (ANode) n;
-            if (!a.editable() || !DialogLogic.boundsVisible(a)) continue;
-            if (viewId != null && viewId.equals(a.viewId())) return a;
-            String id = a.viewId() == null ? "" : a.viewId();
-            if (id.contains("hostname") || id.contains("private_dns")) {
-                if (fallback == null) fallback = a;
-            } else if (fallback == null && a.enabled()) {
-                fallback = a;
-            }
-        }
-        return fallback;
-    }
-
-    /** v5.5: clear-verify-empty before any write, SET_TEXT exact,
-     *  paste once per verified-clear cycle only, exact read-back.
-     *  Never appends to existing text, so the hostname can never be
-     *  duplicated; Save is reached only on exact equality (the
-     *  caller's fieldAction re-checks before the Save phase). */
-    private boolean writeHost(ANode field) {
-        final String viewId = field.viewId();
-        ClipboardManager cm = null;
-        ClipData oldClip = null;
-        try {
-            cm = (ClipboardManager) getSystemService(
-                    Context.CLIPBOARD_SERVICE);
-            if (cm != null) {
-                oldClip = cm.getPrimaryClip();
-                cm.setPrimaryClip(ClipData.newPlainText("host", wantHost));
-            }
-        } catch (Exception e) {
-            DebugLog.add(this, "clipboard unavailable: " + e);
-            cm = null;
-        }
-        try {
-            HostWriteLogic.Field adapter = new HostWriteLogic.Field() {
-                public boolean focus() {
-                    ANode f = freshField(viewId);
-                    if (f == null) return false;
-                    boolean ok = f.info.performAction(
-                            AccessibilityNodeInfo.ACTION_FOCUS);
-                    if (!f.info.isFocused()) {
-                        ok = f.info.performAction(
-                                AccessibilityNodeInfo.ACTION_CLICK) || ok;
-                    }
-                    return ok;
-                }
-                public boolean selectAll() {
-                    ANode f = freshField(viewId);
-                    if (f == null) return false;
-                    CharSequence cur = f.info.getText();
-                    Bundle sel = new Bundle();
-                    sel.putInt(AccessibilityNodeInfo
-                            .ACTION_ARGUMENT_SELECTION_START_INT, 0);
-                    sel.putInt(AccessibilityNodeInfo
-                            .ACTION_ARGUMENT_SELECTION_END_INT,
-                            cur == null ? 0 : cur.length());
-                    return f.info.performAction(
-                            AccessibilityNodeInfo.ACTION_SET_SELECTION, sel);
-                }
-                public boolean setText(String text) {
-                    ANode f = freshField(viewId);
-                    if (f == null) return false;
-                    Bundle args = new Bundle();
-                    args.putCharSequence(AccessibilityNodeInfo
-                            .ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
-                    return f.info.performAction(
-                            AccessibilityNodeInfo.ACTION_SET_TEXT, args);
-                }
-                public boolean paste() {
-                    ANode f = freshField(viewId);
-                    if (f == null) return false;
-                    return f.info.performAction(
-                            AccessibilityNodeInfo.ACTION_PASTE);
-                }
-                public String text() {
-                    ANode f = freshField(viewId);
-                    if (f == null || f.info.getText() == null) return null;
-                    return f.info.getText().toString();
-                }
-                public String hint() {
-                    ANode f = freshField(viewId);
-                    return f == null ? null : f.hint();
-                }
-            };
-            return HostWriteLogic.writeExact(adapter, wantHost,
-                    msg -> DebugLog.add(this, msg));
-        } finally {
-            try {
-                if (cm != null && oldClip != null) {
-                    cm.setPrimaryClip(oldClip);
-                }
-            } catch (Exception ignored) {}
+        }, null);
+        if (!dispatched) {
+            DebugLog.add(this, "gesture rejected by system");
         }
     }
 
-    private String structureDump(List<ANode> roots) {
-        StringBuilder sb = new StringBuilder();
-        for (DialogLogic.Node n : DialogLogic.flatten(asNodes(roots))) {
-            ANode a = (ANode) n;
-            sb.append("window=").append(a.window)
-              .append(" text=").append(a.text())
-              .append(" id=").append(a.viewId())
-              .append(" class=").append(a.className())
-              .append(" checkable=").append(a.checkable())
-              .append(" checked=").append(a.checked())
-              .append(" editable=").append(a.editable())
-              .append(" clickable=").append(a.clickable())
-              .append(" enabled=").append(a.enabled())
-              .append(" visibleToUser=").append(a.visibleToUser())
-              .append(" bounds=").append(a.bounds())
-              .append("\n");
-            if (sb.length() > 19000) break;
-        }
-        return sb.toString();
+    private void swipeScreen(float fromFracY, float toFracY) {
+        int w = getResources().getDisplayMetrics().widthPixels;
+        int h = getResources().getDisplayMetrics().heightPixels;
+        Path path = new Path();
+        path.moveTo(w / 2f, h * fromFracY);
+        path.lineTo(w / 2f, h * toFracY);
+        GestureDescription gd = new GestureDescription.Builder()
+                .addStroke(new GestureDescription.StrokeDescription(path, 0, 260))
+                .build();
+        dispatchGesture(gd, null, null);
     }
 
-    private void tapNodeOrGesture(ANode node) {
-        if (node.clickable()
-                && node.info.performAction(
-                        AccessibilityNodeInfo.ACTION_CLICK)) {
-            return;
-        }
-        ANode ancestor = node.clickableAncestor();
-        if (ancestor != null && ancestor.info.performAction(
-                AccessibilityNodeInfo.ACTION_CLICK)) {
-            return;
-        }
-        gesture(node.centerX(), node.centerY());
-    }
-
-    private boolean scrollForward(List<ANode> roots) {
-        for (DialogLogic.Node n : DialogLogic.flatten(asNodes(roots))) {
-            ANode a = (ANode) n;
-            if (a.info.isScrollable() && a.info.performAction(
-                    AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) {
+    private boolean scrollFirstScrollable(List<AccessibilityNodeInfo> roots) {
+        for (AccessibilityNodeInfo r : roots) {
+            AccessibilityNodeInfo s = findScrollable(r);
+            if (s != null && s.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) {
                 return true;
             }
         }
         return false;
     }
 
-    private void gesture(int x, int y) {
-        Path p = new Path();
-        p.moveTo(x, y);
-        dispatchGesture(new GestureDescription.Builder()
-                .addStroke(new GestureDescription.StrokeDescription(p, 0, 60))
-                .build(), null, null);
+    private AccessibilityNodeInfo findScrollable(AccessibilityNodeInfo n) {
+        if (n == null) return null;
+        if (n.isScrollable()) return n;
+        for (int i = 0; i < n.getChildCount(); i++) {
+            AccessibilityNodeInfo got = findScrollable(n.getChild(i));
+            if (got != null) return got;
+        }
+        return null;
     }
 
-    private void swipeScreen() {
-        int w = getResources().getDisplayMetrics().widthPixels;
-        int h = getResources().getDisplayMetrics().heightPixels;
-        Path p = new Path();
-        p.moveTo(w / 2f, h * 0.75f);
-        p.lineTo(w / 2f, Math.max(0, h * 0.75f - 700));
-        dispatchGesture(new GestureDescription.Builder()
-                .addStroke(new GestureDescription.StrokeDescription(p, 0, 250))
-                .build(), null, null);
+    private AccessibilityNodeInfo findPrivateDnsRow(List<AccessibilityNodeInfo> roots) {
+        for (AccessibilityNodeInfo r : roots) {
+            AccessibilityNodeInfo hit = walkPrivateDnsRow(r);
+            if (hit != null) return hit;
+        }
+        return null;
+    }
+
+    private AccessibilityNodeInfo walkPrivateDnsRow(AccessibilityNodeInfo n) {
+        if (n == null) return null;
+        if (!n.isEditable() && SettingsLabels.isPrivateDnsRow(labelOf(n))) {
+            return n;
+        }
+        for (int i = 0; i < n.getChildCount(); i++) {
+            AccessibilityNodeInfo hit = walkPrivateDnsRow(n.getChild(i));
+            if (hit != null) return hit;
+        }
+        return null;
+    }
+
+    private AccessibilityNodeInfo findNavRow(List<AccessibilityNodeInfo> roots,
+                                             List<String> brandLabels) {
+        // First pass: prefer exact match from the device's brand map!
+        for (String want : brandLabels) {
+            String nw = SettingsLabels.normalize(want);
+            if (visitedNav.contains(nw)) continue;
+            for (AccessibilityNodeInfo r : roots) {
+                AccessibilityNodeInfo hit = walkExactNav(r, nw);
+                if (hit != null) return hit;
+            }
+        }
+        // Second pass: general multi-language NAV list.
+        for (AccessibilityNodeInfo r : roots) {
+            AccessibilityNodeInfo hit = walkGeneralNav(r);
+            if (hit != null) return hit;
+        }
+        return null;
+    }
+
+    private AccessibilityNodeInfo walkExactNav(AccessibilityNodeInfo n, String normTarget) {
+        if (n == null) return null;
+        String lbl = SettingsLabels.normalize(labelOf(n));
+        if (!n.isEditable() && lbl.equals(normTarget) && !visitedNav.contains(lbl)) {
+            return n;
+        }
+        for (int i = 0; i < n.getChildCount(); i++) {
+            AccessibilityNodeInfo hit = walkExactNav(n.getChild(i), normTarget);
+            if (hit != null) return hit;
+        }
+        return null;
+    }
+
+    private AccessibilityNodeInfo walkGeneralNav(AccessibilityNodeInfo n) {
+        if (n == null) return null;
+        String raw = labelOf(n);
+        String lbl = SettingsLabels.normalize(raw);
+        if (!n.isEditable() && !lbl.isEmpty() && !visitedNav.contains(lbl)
+                && SettingsLabels.matches(raw, SettingsLabels.Category.NAV)) {
+            return n;
+        }
+        for (int i = 0; i < n.getChildCount(); i++) {
+            AccessibilityNodeInfo hit = walkGeneralNav(n.getChild(i));
+            if (hit != null) return hit;
+        }
+        return null;
+    }
+
+    private void clickNodeOrAncestor(AccessibilityNodeInfo n) {
+        if (n == null) return;
+        if (n.isClickable() && n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return;
+        AccessibilityNodeInfo p = n.getParent();
+        for (int i = 0; i < 6 && p != null; i++) {
+            if (p.isClickable() && p.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return;
+            p = p.getParent();
+        }
+        Rect b = new Rect();
+        n.getBoundsInScreen(b);
+        if (b.width() > 0 && b.height() > 0) {
+            gestureTap(b.exactCenterX(), b.exactCenterY());
+        }
+    }
+
+    private List<AccessibilityNodeInfo> collectRoots() {
+        List<AccessibilityNodeInfo> out = new ArrayList<>();
+        try {
+            List<AccessibilityWindowInfo> windows = getWindows();
+            if (windows != null) {
+                for (AccessibilityWindowInfo w : windows) {
+                    if (w == null) continue;
+                    AccessibilityNodeInfo root = w.getRoot();
+                    if (root != null) out.add(root);
+                }
+            }
+        } catch (Exception ignored) {}
+        if (out.isEmpty()) {
+            AccessibilityNodeInfo r = getRootInActiveWindow();
+            if (r != null) out.add(r);
+        }
+        return out;
+    }
+
+    private void stopFailed(int msgRes) {
+        stoppedThisRun = true;
+        DnsState.Target t = pendingTarget();
+        String host = Prefs.get(this).getString(Prefs.KEY_PENDING_HOST, Prefs.host(this));
+        finishRun(getString(msgRes));
+        if (t != null) {
+            DnsAction.showManualFallback(this, t, host);
+        }
+    }
+
+    private void finishRun(String toastMsg) {
+        handler.removeCallbacks(tickRunnable);
+        restoreClipboardLater(400);
+        Prefs.get(this).edit()
+                .remove(Prefs.KEY_PENDING)
+                .remove(Prefs.KEY_ACTIVE_AT)
+                .apply();
+        writeSession = null;
+        DnsWidget.updateAll(this);
+        if (toastMsg != null && !toastMsg.isEmpty()) {
+            Toast.makeText(this, toastMsg, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private String doneMessage(DnsState.Target t) {
+        if (t == DnsState.Target.ON) return getString(R.string.done_on, Prefs.profileName(this));
+        if (t == DnsState.Target.AUTOMATIC) return getString(R.string.done_auto);
+        return getString(R.string.done_off);
+    }
+
+    private static String labelOf(AccessibilityNodeInfo n) {
+        if (n == null) return "";
+        String t = n.getText() == null ? "" : n.getText().toString().trim();
+        if (!t.isEmpty()) return t;
+        return n.getContentDescription() == null
+                ? "" : n.getContentDescription().toString().trim();
+    }
+
+    private static String textOf(AccessibilityNodeInfo n) {
+        if (n == null || n.getText() == null) return "";
+        return n.getText().toString();
+    }
+
+    private static String hintOf(AccessibilityNodeInfo n) {
+        if (n == null) return "";
+        if (Build.VERSION.SDK_INT >= 26 && n.getHintText() != null) {
+            return n.getHintText().toString();
+        }
+        return "";
+    }
+
+    private static String dumpTree(List<DialogLogic.Node> roots) {
+        StringBuilder sb = new StringBuilder();
+        List<DialogLogic.Node> all = DialogLogic.flatten(roots);
+        int limit = Math.min(all.size(), 180);
+        for (int i = 0; i < limit; i++) {
+            DialogLogic.Node n = all.get(i);
+            sb.append("w").append(n.window())
+              .append(" ").append(n.className())
+              .append(" id=").append(n.viewId())
+              .append(" clk=").append(n.clickable())
+              .append(" chk=").append(n.checkable()).append("/").append(n.checked())
+              .append(" edt=").append(n.editable())
+              .append(" txt=\"").append(n.text()).append("\"\n");
+        }
+        return sb.toString();
+    }
+
+    private Wrap wrap(AccessibilityNodeInfo info, Wrap parent, int window) {
+        return new Wrap(info, parent, window);
+    }
+
+    private static final class Wrap implements DialogLogic.Node {
+        final AccessibilityNodeInfo info;
+        final Wrap parent;
+        final int window;
+        final Rect rect = new Rect();
+        List<DialogLogic.Node> kids;
+
+        Wrap(AccessibilityNodeInfo info, Wrap parent, int window) {
+            this.info = info;
+            this.parent = parent;
+            this.window = window;
+            info.getBoundsInScreen(rect);
+        }
+
+        @Override public String text() { return labelOf(info); }
+        @Override public String viewId() { return info.getViewIdResourceName(); }
+        @Override public String className() {
+            return info.getClassName() == null ? "" : info.getClassName().toString();
+        }
+        @Override public boolean checkable() { return info.isCheckable(); }
+        @Override public boolean checked() { return info.isChecked(); }
+        @Override public boolean editable() { return info.isEditable(); }
+        @Override public boolean clickable() { return info.isClickable(); }
+        @Override public boolean enabled() { return info.isEnabled(); }
+        @Override public boolean visibleToUser() { return info.isVisibleToUser(); }
+        @Override public int left() { return rect.left; }
+        @Override public int top() { return rect.top; }
+        @Override public int right() { return rect.right; }
+        @Override public int bottom() { return rect.bottom; }
+        @Override public int window() { return window; }
+        @Override public DialogLogic.Node parent() { return parent; }
+
+        @Override public List<DialogLogic.Node> children() {
+            if (kids != null) return kids;
+            kids = new ArrayList<>();
+            int count = info.getChildCount();
+            for (int i = 0; i < count; i++) {
+                AccessibilityNodeInfo c = info.getChild(i);
+                if (c != null) kids.add(new Wrap(c, this, window));
+            }
+            return kids;
+        }
     }
 }

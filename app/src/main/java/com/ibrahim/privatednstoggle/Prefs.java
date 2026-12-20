@@ -3,33 +3,75 @@ package com.ibrahim.privatednstoggle;
 import android.content.Context;
 import android.content.SharedPreferences;
 
-/** Saved app preferences: selected profile, theme, automation handoff. */
+/** Saved app preferences: selected profile, custom DNS, theme, automation handoff,
+ *  and pending self-update metadata. Debug logs live in a separate file so large
+ *  screen dumps never slow down normal preference reads. */
 public final class Prefs {
     private Prefs() {}
 
     private static final String FILE = "dns";
+    private static final String DEBUG_FILE = "dns_debug";
+
     public static final String KEY_PROFILE = "profile";
+    public static final String KEY_CUSTOM_HOST = "custom_host";
     public static final String KEY_THEME = "theme"; // "dark" (default) | "light"
-    public static final String KEY_PENDING = "pending"; // "on" | "off"
+    public static final String KEY_PENDING = "pending"; // "on" | "auto" | "off"
     public static final String KEY_PENDING_AT = "pending_at";
     public static final String KEY_ACTIVE_AT = "active_at";
     public static final String KEY_PENDING_HOST = "pending_host";
     public static final String KEY_DEBUG_LOG = "debug_log";
     public static final String KEY_DEBUG_DUMP = "debug_dump";
 
+    public static final String KEY_PENDING_INSTALL_NAME = "pending_install_name";
+    public static final String KEY_PENDING_INSTALL_SHA = "pending_install_sha";
+    public static final String KEY_PENDING_INSTALL_CODE = "pending_install_code";
+    public static final String KEY_LAST_VERSION_CODE = "last_version_code";
+    public static final String KEY_JUST_UPDATED_NAME = "just_updated_name";
+    public static final String KEY_UPDATE_ERROR = "update_error";
+
     public static SharedPreferences get(Context c) {
         return c.getSharedPreferences(FILE, Context.MODE_PRIVATE);
     }
 
+    public static SharedPreferences debug(Context c) {
+        return c.getSharedPreferences(DEBUG_FILE, Context.MODE_PRIVATE);
+    }
+
     public static int profile(Context c) {
-        return DnsProfiles.clamp(get(c).getInt(KEY_PROFILE, DnsProfiles.DEFAULT_INDEX));
+        int raw = get(c).getInt(KEY_PROFILE, DnsProfiles.DEFAULT_INDEX);
+        if (raw == DnsProfiles.CUSTOM_INDEX && DnsProfiles.isValidHostname(customHost(c))) {
+            return DnsProfiles.CUSTOM_INDEX;
+        }
+        return DnsProfiles.clamp(raw);
     }
 
     public static void setProfile(Context c, int index) {
-        get(c).edit().putInt(KEY_PROFILE, DnsProfiles.clamp(index)).apply();
+        int save = (index == DnsProfiles.CUSTOM_INDEX)
+                ? DnsProfiles.CUSTOM_INDEX
+                : DnsProfiles.clamp(index);
+        get(c).edit().putInt(KEY_PROFILE, save).apply();
     }
 
-    public static String host(Context c) { return DnsProfiles.host(profile(c)); }
+    public static String customHost(Context c) {
+        return get(c).getString(KEY_CUSTOM_HOST, "");
+    }
+
+    public static void setCustomHost(Context c, String host) {
+        String clean = DnsProfiles.normalizeHostname(host);
+        get(c).edit()
+                .putString(KEY_CUSTOM_HOST, clean)
+                .putInt(KEY_PROFILE, DnsProfiles.CUSTOM_INDEX)
+                .apply();
+    }
+
+    public static String host(Context c) {
+        int idx = profile(c);
+        if (idx == DnsProfiles.CUSTOM_INDEX) {
+            String custom = DnsProfiles.normalizeHostname(customHost(c));
+            if (DnsProfiles.isValidHostname(custom)) return custom;
+        }
+        return DnsProfiles.host(idx);
+    }
 
     public static boolean isLightTheme(Context c) {
         return ThemePalette.isLight(get(c).getString(KEY_THEME, "dark"));
@@ -44,8 +86,24 @@ public final class Prefs {
     }
 
     public static String profileName(Context c, int index) {
+        if (index == DnsProfiles.CUSTOM_INDEX) {
+            return c.getString(R.string.custom_dns_name);
+        }
         String[] names = c.getResources().getStringArray(R.array.profile_names);
         int i = DnsProfiles.clamp(index);
         return i < names.length ? names[i] : DnsProfiles.id(i);
+    }
+
+    public static DnsState.Target parsePendingTarget(String pending) {
+        if ("on".equals(pending)) return DnsState.Target.ON;
+        if ("auto".equals(pending)) return DnsState.Target.AUTOMATIC;
+        if ("off".equals(pending)) return DnsState.Target.OFF;
+        return null;
+    }
+
+    public static String targetToString(DnsState.Target t) {
+        if (t == DnsState.Target.ON) return "on";
+        if (t == DnsState.Target.AUTOMATIC) return "auto";
+        return "off";
     }
 }

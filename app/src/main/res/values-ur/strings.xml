@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">پرائیویٹ DNS ٹوگل</string>
+    <string name="widget_label">پرائیویٹ DNS</string>
+    <string name="widget_desc">اپنی ہوم اسکرین سے پرائیویٹ DNS آن یا آف کریں۔</string>
+    <string name="accessibility_desc">یہ سروس صرف اینڈرائیڈ سیٹنگز ایپ کے اندر پرائیویٹ DNS کھولنے، آپشن منتخب کرنے اور محفوظ کرنے کے لیے استعمال ہوتی ہے۔ یہ کسی دوسری ایپ کو نہیں پڑھتی اور کوئی ڈیٹا نہیں بھیجتی۔</string>
+
+    <string name="status_on">آن — %1$s</string>
+    <string name="status_off">آف (غیر محفوظ DNS)</string>
+    <string name="status_automatic">خودکار (Automatic)</string>
+    <string name="status_unknown">نامعلوم (%1$s)</string>
+    <string name="status_unsupported">اینڈرائیڈ 9 یا نیا درکار ہے</string>
+
+    <string name="btn_turn_on">آن کریں</string>
+    <string name="btn_turn_off">آف کریں</string>
+    <string name="turn_on">پرائیویٹ DNS آن کریں</string>
+    <string name="turn_off">پرائیویٹ DNS آف کریں</string>
+    <string name="on_short">آن</string>
+    <string name="off_short">آف</string>
+    <string name="btn_automatic">خودکار</string>
+    <string name="btn_test_dns">DNS ٹیسٹ کریں</string>
+    <string name="btn_open_dns_settings">سیٹنگز کھولیں</string>
+    <string name="btn_copy_host">ہوسٹ نام کاپی کریں</string>
+    <string name="btn_theme_to_light">لائٹ</string>
+    <string name="btn_theme_to_dark">ڈارک</string>
+
+    <string name="section_dns">DNS فراہم کنندہ</string>
+    <string name="custom_dns_name">حسبِ ضرورت DNS (NextDNS / پرائیویٹ)</string>
+    <string name="custom_dns_hint_empty">ہوسٹ نام لکھنے کے لیے ٹیپ کریں جیسے abc123.dns.nextdns.io</string>
+    <string name="custom_dns_title">حسبِ ضرورت DNS ہوسٹ نام</string>
+    <string name="custom_dns_body">صرف ہوسٹ نام لکھیں (بغیر https://، بغیر پورٹ، بغیر IP ایڈریس)۔\nNextDNS کی مثال: abc123.dns.nextdns.io</string>
+    <string name="custom_dns_placeholder">abc123.dns.nextdns.io</string>
+    <string name="custom_dns_saved">حسبِ ضرورت DNS محفوظ ہو گیا: %1$s</string>
+    <string name="custom_dns_err_empty">پہلے ہوسٹ نام لکھیں۔</string>
+    <string name="custom_dns_err_scheme">http://، https:// یا tls:// ہٹا دیں۔ صرف ہوسٹ نام لکھیں۔</string>
+    <string name="custom_dns_err_port">پورٹ یا سلیش ہٹا دیں۔ صرف ہوسٹ نام لکھیں۔</string>
+    <string name="custom_dns_err_spaces">ہوسٹ نام میں خالی جگہ نہیں ہونی چاہیے۔</string>
+    <string name="custom_dns_err_ip">اینڈرائیڈ پرائیویٹ DNS میں IP ایڈریس (جیسے 1.1.1.1) کام نہیں کرتا۔ ہوسٹ نام استعمال کریں جیسے one.one.one.one۔</string>
+    <string name="custom_dns_err_invalid">یہ درست ہوسٹ نام نہیں لگتا (مثال: dns.adguard-dns.com)۔</string>
+
+    <string-array name="profile_names">
+        <item>AdGuard DNS — اشتہارات و ٹریکرز بند (ڈیفالٹ)</item>
+        <item>AdGuard Family — اشتہارات اور غیر مناسب سائٹس بند</item>
+        <item>AdGuard Non-filtering — صرف انکرپٹڈ</item>
+        <item>Cloudflare Fast — تیز اور محفوظ</item>
+        <item>Cloudflare Security — مالویئر بند</item>
+        <item>Cloudflare Family — مالویئر اور غیر مناسب سائٹس بند</item>
+        <item>Google Public DNS — قابل اعتماد، بغیر فلٹر</item>
+        <item>Quad9 — مالویئر اور فشنگ بند</item>
+        <item>DNS4EU Child + NoAds — یورپی فلٹر</item>
+        <item>Control D — اشتہارات اور ٹریکنگ بند</item>
+    </string-array>
+
+    <string name="banner_updated">ایپ v%1$s پر اپڈیٹ ہو گئی۔ تمام سیٹنگز محفوظ ہیں۔</string>
+    <string name="warn_android_old">آپ کا فون اینڈرائیڈ 8 یا پرانا ہے، جہاں پرائیویٹ DNS موجود نہیں۔</string>
+    <string name="warn_admin_locked">اس فون پر ورک پروفائل یا پیرنٹل کنٹرول کی وجہ سے پرائیویٹ DNS لاک ہے۔</string>
+    <string name="warn_vpn_active">ابھی VPN آن ہے۔ زیادہ تر VPN کنیکٹ ہونے پر پرائیویٹ DNS کو بدل دیتے ہیں۔</string>
+    <string name="vpn_warning_short">VPN آن ہے — یہ پرائیویٹ DNS کو نظر انداز کر سکتا ہے۔</string>
+
+    <string name="section_phone">آپ کا فون</string>
+    <string name="phone_path_label">مینو راستہ: %1$s</string>
+    <string name="phone_adb_label">سیٹ اپ ٹپ: %1$s</string>
+    <string name="btn_battery_guide">بیٹری سیٹنگ ٹپ</string>
+    <string name="battery_guide_title">ایپ کو بند ہونے سے بچائیں</string>
+    <string name="btn_open_battery_settings">بیٹری سیٹنگز کھولیں</string>
+
+    <string name="section_setup">آسان سیٹ اپ (3 طریقے)</string>
+    <string name="layer_direct_on">لیئر 1 — ڈائریکٹ موڈ: آن (فوری، بہترین)</string>
+    <string name="layer_direct_off">لیئر 1 — ڈائریکٹ موڈ: آف (ایک بار سیٹ اپ درکار)</string>
+    <string name="btn_setup_wizard">سیٹ اپ وزرڈ کھولیں</string>
+    <string name="layer_acc_running">لیئر 2 — Accessibility: چل رہی ہے</string>
+    <string name="layer_acc_on_not_running">لیئر 2 — Accessibility: سیٹنگ میں آن مگر بند (دوبارہ آن کریں)</string>
+    <string name="layer_acc_off">لیئر 2 — Accessibility: آف (اختیاری)</string>
+    <string name="btn_enable_accessibility">Accessibility سیٹنگز کھولیں</string>
+    <string name="btn_reset_stuck">اٹکی ہوئی کوشش روکیں</string>
+    <string name="layer_manual_note">لیئر 3 — دستی طریقہ ہمیشہ بغیر کسی اجازت کے کام کرتا ہے۔ ہوسٹ نام خودبخود کاپی ہو جاتا ہے۔</string>
+
+    <string name="wizard_title">سیٹ اپ وزرڈ (ڈائریکٹ موڈ)</string>
+    <string name="wizard_intro">ڈائریکٹ موڈ سے آپ بغیر Accessibility کے صرف 1 ٹیپ میں DNS بدل سکتے ہیں۔ طریقہ منتخب کریں:</string>
+    <string name="wizard_btn_pc">کمپیوٹر کے ساتھ (USB کیبل)</string>
+    <string name="wizard_btn_nopc">بغیر کمپیوٹر (Shizuku / LADB)</string>
+    <string name="wizard_btn_xiaomi">Xiaomi / Oppo نوٹس</string>
+    <string name="wizard_pc_title">کمپیوٹر سے سیٹ اپ (ADB)</string>
+    <string name="wizard_pc_body">1۔ فون پر: Settings → About phone → Build number پر 7 بار ٹیپ کریں۔\n2۔ Developer options میں USB debugging آن کریں۔\n3۔ کمپیوٹر پر Platform-Tools ڈاؤن لوڈ کریں:\nhttps://developer.android.com/tools/releases/platform-tools\n4۔ فون کیبل سے لگائیں اور اسکرین پر Allow دبائیں۔\n5۔ ٹرمینل میں یہ کمانڈ چلائیں:\n\n%1$s\n\n6۔ ایپ پر واپس آئیں، لیئر 1 آن دکھے گی۔</string>
+    <string name="wizard_nopc_title">بغیر کمپیوٹر سیٹ اپ (Wi-Fi)</string>
+    <string name="wizard_nopc_body">1۔ GitHub سے Shizuku انسٹال کریں:\nhttps://github.com/RikkaApps/Shizuku/releases\n2۔ Wi-Fi سے جڑیں اور Developer options میں Wireless debugging آن کریں۔\n3۔ Shizuku کو 6 ہندسوں کے کوڈ سے پیئر کریں اور اسٹارٹ کریں۔\n4۔ ٹرمینل یا LADB میں یہ کمانڈ چلائیں:\n\n%1$s\n\n5۔ واپس ایپ میں آئیں۔</string>
+    <string name="wizard_oem_title">Xiaomi، Oppo، realme اور OnePlus ٹپس</string>
+    <string name="wizard_oem_body">Xiaomi / Redmi / POCO:\n• \"USB debugging (Security settings)\" بھی آن کریں۔\n\nOppo / realme / OnePlus:\n• Developer options میں \"Disable permission monitoring\" آن کریں۔\n\nAndroid 13–16:\n• اگر Accessibility بند ہو تو App Info → ⋮ → Allow restricted settings دبائیں۔\n\nآپ کے فون کی ٹپ:\n• %1$s</string>
+    <string name="btn_copy_command">کمانڈ کاپی کریں</string>
+    <string name="btn_open_dev_settings">Developer options کھولیں</string>
+    <string name="btn_open_app_info">App Info کھولیں</string>
+    <string name="command_copied">کمانڈ کاپی ہو گئی۔</string>
+    <string name="host_copied">ہوسٹ نام کاپی ہو گیا: %1$s</string>
+
+    <string name="already_on">پہلے ہی آن ہے — %1$s</string>
+    <string name="already_off">پہلے ہی آف ہے</string>
+    <string name="already_auto">پہلے ہی خودکار پر ہے</string>
+    <string name="done_on">پرائیویٹ DNS آن ہو گیا — %1$s</string>
+    <string name="done_off">پرائیویٹ DNS آف ہو گیا</string>
+    <string name="done_auto">پرائیویٹ DNS خودکار ہو گیا</string>
+    <string name="turning_on">پرائیویٹ DNS آن کرنے کے لیے سیٹنگز کھل رہی ہیں…</string>
+    <string name="turning_off">پرائیویٹ DNS آف کرنے کے لیے سیٹنگز کھل رہی ہیں…</string>
+    <string name="turning_auto">خودکار کرنے کے لیے سیٹنگز کھل رہی ہیں…</string>
+    <string name="busy_retry">ایک کوشش پہلے سے چل رہی ہے۔ روکنے کے لیے نیچے بٹن دبائیں۔</string>
+    <string name="stuck_cleared">پچھلی کوشش صاف ہو گئی۔</string>
+    <string name="accessibility_not_running">Accessibility سیٹنگ میں آن ہے لیکن اینڈرائیڈ نے سروس روک دی ہے۔ بند کر کے دوبارہ آن کریں۔</string>
+    <string name="error_android_too_old">پرائیویٹ DNS کے لیے اینڈرائیڈ 9 یا نیا ضروری ہے۔</string>
+    <string name="error_admin_locked">پرائیویٹ DNS ایڈمن یا پیرنٹل کنٹرول سے لاک ہے۔</string>
+    <string name="error_invalid_host">منتخب DNS ہوسٹ نام درست نہیں۔</string>
+
+    <string name="manual_title">سیٹنگز میں مکمل کریں</string>
+    <string name="manual_steps_brand_on">ہوسٹ نام کاپی ہو گیا:\n%2$s\n\nفون کا راستہ:\n%1$s\n\n1۔ Private DNS پر ٹیپ کریں۔\n2۔ تیسرے آپشن پر جائیں۔\n3۔ %2$s پیسٹ کر کے Save دبائیں۔</string>
+    <string name="manual_steps_brand_auto">فون کا راستہ:\n%1$s\n\n1۔ Private DNS کھولیں۔\n2۔ Automatic منتخب کریں اور Save دبائیں۔</string>
+    <string name="manual_steps_brand_off">فون کا راستہ:\n%1$s\n\n1۔ Private DNS کھولیں۔\n2۔ Off منتخب کریں اور Save دبائیں۔</string>
+    <string name="manual_open_settings">سیٹنگز کھولیں</string>
+    <string name="fallback_opening">سیٹنگز کھل رہی ہیں…</string>
+
+    <string name="auto_timeout">سیٹنگز میں وقت ختم ہو گیا — دستی طور پر مکمل کریں۔</string>
+    <string name="auto_could_not_find">Private DNS خودبخود نہیں مل سکا۔</string>
+    <string name="auto_could_not_select">آپشن خودبخود منتخب نہیں ہو سکا۔</string>
+    <string name="auto_could_not_type">ہوسٹ نام محفوظ طریقے سے نہیں لکھا جا سکا۔</string>
+    <string name="auto_could_not_save">Save بٹن نہیں مل سکا۔</string>
+
+    <string name="test_running">DNS ٹیسٹ ہو رہا ہے…</string>
+    <string name="test_title">DNS ٹیسٹ کا نتیجہ</string>
+    <string name="test_body">انٹرنیٹ کنیکٹ: %1$s\nپرائیویٹ DNS فعال: %2$s\nفعال سرور: %3$s\nڈومین ٹیسٹ (example.com): %4$s (%5$d ms)\nپورٹ 853 (%6$s): %7$s\nVPN آن: %8$s</string>
+    <string name="test_yes">ہاں</string>
+    <string name="test_no">نہیں</string>
+    <string name="test_none">کوئی نہیں</string>
+    <string name="test_open_provider_page">فراہم کنندہ کا ٹیسٹ صفحہ کھولیں</string>
+
+    <string name="section_more">جانچ اور اپڈیٹس</string>
+    <string name="btn_check_updates">اپڈیٹ چیک کریں</string>
+    <string name="btn_copy_debug">ڈیبگ رپورٹ کاپی کریں</string>
+    <string name="btn_privacy">پرائیویسی</string>
+    <string name="debug_copied">ڈیبگ رپورٹ کاپی ہو گئی۔ کچھ بھی اپلوڈ نہیں ہوا۔</string>
+    <string name="privacy_title">پرائیویسی کا وعدہ</string>
+    <string name="privacy_body">• کوئی اشتہار، ٹریکنگ یا اکاؤنٹ نہیں۔\n• ڈیبگ لاگ صرف آپ کے فون پر رہتا ہے۔\n• Accessibility صرف تب چلتی ہے جب آپ بٹن دبائیں اور صرف Settings ایپ دیکھتی ہے۔\n• انٹرنیٹ صرف DNS ٹیسٹ یا اپڈیٹ چیک کے وقت استعمال ہوتا ہے۔</string>
+    <string name="footer_version">ورژن %1$s · GitHub سورس (HTTPS)</string>
+
+    <string name="update_checking">اپڈیٹ چیک ہو رہی ہے…</string>
+    <string name="update_busy">اپڈیٹ چیک یا ڈاؤن لوڈ پہلے سے جاری ہے۔</string>
+    <string name="update_up_to_date">آپ کے پاس تازہ ترین ورژن ہے۔</string>
+    <string name="update_check_failed">اپڈیٹ چیک نہیں ہو سکی۔ انٹرنیٹ چیک کریں۔</string>
+    <string name="update_bad_manifest">اپڈیٹ کی فائل درست نہیں ہے۔</string>
+    <string name="update_title">نئی اپڈیٹ دستیاب ہے</string>
+    <string name="update_message">ورژن %1$s تیار ہے۔\n\nتبدیلیاں:\n%2$s</string>
+    <string name="update_default_notes">اصلاحات اور بہتری۔</string>
+    <string name="update_now">ابھی اپڈیٹ کریں</string>
+    <string name="update_later">بعد میں</string>
+    <string name="update_open_page">ریلیز صفحہ کھولیں</string>
+    <string name="update_downloading_title">اپڈیٹ ڈاؤن لوڈ ہو رہی ہے…</string>
+    <string name="update_downloading_pct">ڈاؤن لوڈ… %1$d%%</string>
+    <string name="update_downloading_kb">ڈاؤن لوڈ %1$d KB…</string>
+    <string name="update_cancelled">اپڈیٹ منسوخ ہو گئی۔</string>
+    <string name="update_download_failed">ڈاؤن لوڈ ناکام ہو گیا۔ دوبارہ کوشش کریں۔</string>
+    <string name="update_bad_hash">سیفٹی چیک ناکام (SHA-256)۔ فائل حذف کر دی گئی۔</string>
+    <string name="update_no_space">فون میں خالی جگہ کم ہے۔</string>
+    <string name="update_allow_install">\"اس ذریعے سے انسٹال کی اجازت\" آن کریں، پھر واپس آئیں۔</string>
+    <string name="update_installing">ورژن v%1$s انسٹال ہو رہا ہے…</string>
+    <string name="update_install_failed">انسٹال مکمل نہیں ہوا (%1$s)۔</string>
+    <string name="update_cert_mismatch">سائننگ کی پرانی ایپ سے مختلف ہے۔ پرانی ایپ ایک بار اَن انسٹال کر کے نئی لگائیں۔</string>
+    <string name="update_cert_mismatch_title">ایک بار دوبارہ انسٹال درکار ہے</string>
+    <string name="update_cert_mismatch_body">v%1$s نئی ریلیز کی سے سائن ہے (پرانی v5.5 عارضی ڈیبگ کی سے بنی تھی)۔ پرانی ایپ ایک بار ہٹا کر نئی APK لگائیں؛ آئندہ تمام اپڈیٹس براہ راست ہوں گی۔</string>
+
+    <string name="ok">ٹھیک ہے</string>
+    <string name="save">محفوظ کریں</string>
+    <string name="cancel">منسوخ کریں</string>
+    <string name="dismiss">بند کریں</string>
+</resources>

@@ -1,8 +1,7 @@
 package com.ibrahim.privatednstoggle;
 
-/** Pure-Java theme palette constants (unit-testable). The same values are
- *  declared in res/values/colors.xml, which the UI actually resolves;
- *  tests pin these hex values so the two cannot silently drift in spec. */
+/** Pure-Java theme palette constants (unit-testable). Kept in sync with
+ *  res/values/colors.xml (verified by ThemePaletteTest). */
 public final class ThemePalette {
     private ThemePalette() {}
 
@@ -20,6 +19,9 @@ public final class ThemePalette {
         public static final String OFF_BG = "#5B6470";
         public static final String OFF_TEXT = "#F2F0EB";
         public static final String BORDER = "#343A41";
+        public static final String OK = "#3FA66A";
+        public static final String WARN = "#D9822B";
+        public static final String ERR = "#D9534F";
     }
 
     /** Light theme "Paper & Ink". */
@@ -33,6 +35,9 @@ public final class ThemePalette {
         public static final String OFF_BG = "#8A8F94";
         public static final String OFF_TEXT = "#FFFFFF";
         public static final String BORDER = "#DDD6C8";
+        public static final String OK = "#1E7A46";
+        public static final String WARN = "#B5630A";
+        public static final String ERR = "#B3261E";
     }
 
     public static boolean isLight(String stored) {

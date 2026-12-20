@@ -1,5 +1,17 @@
 apply plugin: 'com.android.application'
 
+def keystoreProps = new Properties()
+def keystorePropsFile = rootProject.file('keystore.properties')
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+
+def ksPath = System.getenv('PDT_KEYSTORE_PATH') ?: keystoreProps.getProperty('storeFile')
+def ksPass = System.getenv('PDT_KEYSTORE_PASSWORD') ?: keystoreProps.getProperty('storePassword')
+def ksAlias = System.getenv('PDT_KEY_ALIAS') ?: keystoreProps.getProperty('keyAlias')
+def ksKeyPass = System.getenv('PDT_KEY_PASSWORD') ?: keystoreProps.getProperty('keyPassword')
+def hasReleaseKey = ksPath && file(ksPath).exists() && ksPass && ksAlias && ksKeyPass
+
 android {
     namespace 'com.ibrahim.privatednstoggle'
     compileSdk 35
@@ -9,20 +21,18 @@ android {
         minSdk 26
         targetSdk 35
         // Single place for the app version (manifest carries none).
-        versionCode 45
-        versionName '5.5'
+        versionCode 50
+        versionName '6.0.0'
     }
 
     signingConfigs {
-        // Same key as every previous release so updates install over the
-        // old app. The keystore itself is never uploaded to GitHub.
-        // Passwords default to the standard debug values and can be
-        // overridden with environment variables.
-        release {
-            storeFile file('../build-manual/debug.keystore')
-            storePassword System.getenv('PDT_KEYSTORE_PASSWORD') ?: 'android'
-            keyAlias System.getenv('PDT_KEY_ALIAS') ?: 'androiddebugkey'
-            keyPassword System.getenv('PDT_KEY_PASSWORD') ?: 'android'
+        if (hasReleaseKey) {
+            release {
+                storeFile file(ksPath)
+                storePassword ksPass
+                keyAlias ksAlias
+                keyPassword ksKeyPass
+            }
         }
     }
 
@@ -32,10 +42,12 @@ android {
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'),
                     'proguard-rules.pro'
-            signingConfig signingConfigs.release
+            if (hasReleaseKey) {
+                signingConfig signingConfigs.release
+            }
         }
         debug {
-            signingConfig signingConfigs.release
+            // Uses standard Android debug keystore automatically.
         }
     }
 
@@ -43,8 +55,19 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+
+    lint {
+        abortOnError true
+        checkReleaseBuilds false
+    }
+
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
 }
 
 dependencies {
     testImplementation 'junit:junit:4.13.2'
+    // Pure JVM unit tests only (Android includes org.json at runtime; zero APK bloat).
+    testImplementation 'org.json:json:20240303'
 }

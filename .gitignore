@@ -12,7 +12,7 @@ local.properties
 credentials*.json
 google-services.json
 
-# --- Build output ---
+# --- Build output (APKs belong in GitHub Releases, not Git) ---
 build/
 app/build/
 build-manual/
@@ -20,11 +20,11 @@ dexroot/
 .gradle/
 out/
 *.apk
+*.apk.b64
 *.aab
 *.apks
 *.idsig
-# NOTE: *.apk.b64 is intentionally NOT ignored -- the in-app updater
-# distributes the release APK base64-encoded from the repo.
+*.sha256
 
 # --- Generated / local ---
 gen/

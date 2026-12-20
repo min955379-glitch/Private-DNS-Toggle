@@ -1,0 +1,345 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-20",
+  "defaultIntents": [
+    "android.settings.PRIVATE_DNS_SETTINGS",
+    "android.settings.WIRELESS_SETTINGS",
+    "android.settings.SETTINGS"
+  ],
+  "searchKeywords": [
+    "Private DNS",
+    "نجی DNS",
+    "پرائیویٹ DNS",
+    "DNS الخاص",
+    "निजी DNS",
+    "私人 DNS",
+    "私人DNS",
+    "প্রাইভেট DNS",
+    "DNS خصوصی",
+    "DNS Pribadi",
+    "Özel DNS",
+    "Частный DNS",
+    "Приватный DNS",
+    "DNS privado",
+    "DNS privé",
+    "Privates DNS",
+    "プライベート DNS",
+    "프라이빗 DNS"
+  ],
+  "brands": [
+    {
+      "id": "samsung",
+      "displayName": "Samsung Galaxy",
+      "manufacturers": ["samsung"],
+      "skin": "One UI",
+      "androidVersions": "9-16",
+      "path": ["Settings", "Connections", "More connection settings", "Private DNS"],
+      "intents": [
+        "android.settings.PRIVATE_DNS_SETTINGS",
+        "android.settings.WIRELESS_SETTINGS",
+        "android.settings.SETTINGS"
+      ],
+      "optionMode": "row_layout",
+      "labels": {
+        "entry": ["Private DNS"],
+        "off": ["Off"],
+        "auto": ["Automatic (recommended)", "Automatic"],
+        "provider": ["Private DNS provider hostname"],
+        "save": ["Save"]
+      },
+      "adbNote": "Standard USB or Wireless debugging works. Turn off Auto Blocker temporarily if installing a sideloaded APK is blocked.",
+      "batteryGuide": "Settings > Apps > Private DNS Toggle > Battery > Unrestricted. Also check Device care > Battery > Background usage limits > Never sleeping apps.",
+      "notes": "One UI exposes clickable private_dns_mode_*_layout rows with zero RadioButton nodes. The hostname field stays disabled until the provider row is selected."
+    },
+    {
+      "id": "google",
+      "displayName": "Google Pixel / Stock Android",
+      "manufacturers": ["google"],
+      "skin": "Pixel UI / Stock Android",
+      "androidVersions": "9-16",
+      "path": ["Settings", "Network & internet", "Private DNS"],
+      "intents": [
+        "android.settings.PRIVATE_DNS_SETTINGS",
+        "android.settings.WIRELESS_SETTINGS",
+        "android.settings.SETTINGS"
+      ],
+      "optionMode": "radio",
+      "labels": {
+        "entry": ["Private DNS"],
+        "off": ["Off"],
+        "auto": ["Automatic"],
+        "provider": ["Private DNS provider hostname"],
+        "save": ["Save"]
+      },
+      "adbNote": "Standard USB or Wireless debugging works directly.",
+      "batteryGuide": "Settings > Apps > Private DNS Toggle > App battery usage > Allow background usage > Unrestricted.",
+      "notes": "Android 9-11 may place Private DNS under Network & internet > Advanced > Private DNS. Android 12+ puts it directly under Network & internet."
+    },
+    {
+      "id": "xiaomi",
+      "displayName": "Xiaomi / Redmi / POCO",
+      "manufacturers": ["xiaomi", "redmi", "poco"],
+      "skin": "MIUI / HyperOS",
+      "androidVersions": "9-16",
+      "path": ["Settings", "More connectivity options", "Private DNS"],
+      "altPaths": [
+        ["Settings", "Connection & sharing", "Private DNS"]
+      ],
+      "intents": [
+        "android.settings.PRIVATE_DNS_SETTINGS",
+        "android.settings.WIRELESS_SETTINGS",
+        "android.settings.SETTINGS"
+      ],
+      "optionMode": "auto",
+      "labels": {
+        "entry": ["Private DNS"],
+        "off": ["Off"],
+        "auto": ["Automatic"],
+        "provider": ["Private DNS provider hostname"],
+        "save": ["Save"]
+      },
+      "adbNote": "In Developer options, turn ON both 'USB debugging' AND 'USB debugging (Security settings)' before running pm grant, or Android will reject it.",
+      "batteryGuide": "Settings > Apps > Manage apps > Private DNS Toggle > Battery saver > No restrictions, and enable Autostart. Lock the app in Recents.",
+      "notes": "HyperOS uses More connectivity options; MIUI 12-14 uses Connection & sharing. Some regional builds hide the entry or reset it on reboot."
+    },
+    {
+      "id": "oppo",
+      "displayName": "Oppo",
+      "manufacturers": ["oppo"],
+      "skin": "ColorOS",
+      "androidVersions": "9-16",
+      "path": ["Settings", "Connection & sharing", "Private DNS"],
+      "altPaths": [
+        ["Settings", "Other wireless connections", "Private DNS"]
+      ],
+      "intents": [
+        "android.settings.PRIVATE_DNS_SETTINGS",
+        "android.settings.WIRELESS_SETTINGS",
+        "android.settings.SETTINGS"
+      ],
+      "optionMode": "auto",
+      "labels": {
+        "entry": ["Private DNS"],
+        "off": ["Off"],
+        "auto": ["Auto", "Automatic"],
+        "provider": ["Designated Private DNS", "Designated private DNS", "Private DNS provider hostname"],
+        "save": ["Save"]
+      },
+      "adbNote": "If pm grant fails with SecurityException, enable 'Disable permission monitoring' in Developer options.",
+      "batteryGuide": "Settings > Apps > App management > Private DNS Toggle > Battery usage > Allow background activity & Allow auto-launch. Lock in Recents.",
+      "notes": "ColorOS 6 removed Private DNS. ColorOS 7-15 uses Designated Private DNS instead of Private DNS provider hostname."
+    },
+    {
+      "id": "realme",
+      "displayName": "Realme",
+      "manufacturers": ["realme"],
+      "skin": "realme UI",
+      "androidVersions": "9-16",
+      "path": ["Settings", "Connection & sharing", "Private DNS"],
+      "altPaths": [
+        ["Settings", "Other wireless connections", "Private DNS"],
+        ["Settings", "Network & internet", "Private DNS"]
+      ],
+      "intents": [
+        "android.settings.PRIVATE_DNS_SETTINGS",
+        "android.settings.WIRELESS_SETTINGS",
+        "android.settings.SETTINGS"
+      ],
+      "optionMode": "auto",
+      "labels": {
+        "entry": ["Private DNS"],
+        "off": ["Off"],
+        "auto": ["Auto", "Automatic"],
+        "provider": ["Designated private DNS", "Designated Private DNS", "Private DNS provider hostname"],
+        "save": ["Save"]
+      },
+      "adbNote": "If pm grant fails with SecurityException, enable 'Disable permission monitoring' in Developer options.",
+      "batteryGuide": "Settings > Apps > App management > Private DNS Toggle > Battery usage > Allow background activity & Auto-launch.",
+      "notes": "realme UI 1.0 uses Other wireless connections; UI 2.0+ uses Connection & sharing; realme UI R/Go Edition uses Network & internet."
+    },
+    {
+      "id": "oneplus",
+      "displayName": "OnePlus",
+      "manufacturers": ["oneplus"],
+      "skin": "OxygenOS",
+      "androidVersions": "9-16",
+      "path": ["Settings", "Connection & sharing", "Private DNS"],
+      "altPaths": [
+        ["Settings", "Wi-Fi & network", "Private DNS"],
+        ["Settings", "Mobile network", "More settings", "Private DNS"]
+      ],
+      "intents": [
+        "android.settings.PRIVATE_DNS_SETTINGS",
+        "android.settings.WIRELESS_SETTINGS",
+        "android.settings.SETTINGS"
+      ],
+      "optionMode": "auto",
+      "labels": {
+        "entry": ["Private DNS"],
+        "off": ["Off"],
+        "auto": ["Auto", "Automatic"],
+        "provider": ["Designated Private DNS", "Specified Private DNS", "Private DNS provider hostname"],
+        "save": ["Save"]
+      },
+      "adbNote": "On newer OxygenOS builds, enable 'Disable permission monitoring' in Developer options if pm grant is blocked.",
+      "batteryGuide": "Settings > Apps > App management > Private DNS Toggle > Battery usage > Allow background activity.",
+      "notes": "Path varies across OxygenOS versions (Wi-Fi & network, Connection & sharing, or Mobile network > More settings on some OOS 16 builds)."
+    },
+    {
+      "id": "vivo",
+      "displayName": "Vivo / iQOO",
+      "manufacturers": ["vivo", "iqoo"],
+      "skin": "Funtouch OS / OriginOS",
+      "androidVersions": "9-16",
+      "path": ["Settings", "More connections", "Private DNS"],
+      "altPaths": [
+        ["Settings", "Other networks and connections", "Private DNS"]
+      ],
+      "intents": [
+        "android.settings.PRIVATE_DNS_SETTINGS",
+        "android.settings.WIRELESS_SETTINGS",
+        "android.settings.SETTINGS"
+      ],
+      "optionMode": "auto",
+      "labels": {
+        "entry": ["Private DNS"],
+        "off": ["Off"],
+        "auto": ["Automatic"],
+        "provider": ["Private DNS provider hostname"],
+        "save": ["Save"]
+      },
+      "adbNote": "Standard USB or Wireless debugging works directly.",
+      "batteryGuide": "Settings > Battery > Background power consumption management > Private DNS Toggle > Allow high background power usage. Turn on Autostart and lock in Recents.",
+      "notes": "Older Funtouch OS uses Other networks and connections; Funtouch OS 15 and OriginOS 5/6 use More connections."
+    },
+    {
+      "id": "transsion",
+      "displayName": "Infinix / Tecno / itel",
+      "manufacturers": ["infinix", "tecno", "itel", "transsion"],
+      "skin": "XOS / HiOS / itel OS",
+      "androidVersions": "9-15",
+      "path": ["Settings", "More connections", "Private DNS"],
+      "altPaths": [
+        ["Settings", "Hotspot & Connections", "Other Connection", "Private DNS"],
+        ["Settings", "Multi-Device Connection", "Private DNS"],
+        ["Settings", "Network & internet", "Private DNS"]
+      ],
+      "intents": [
+        "android.settings.PRIVATE_DNS_SETTINGS",
+        "android.settings.WIRELESS_SETTINGS",
+        "android.settings.SETTINGS"
+      ],
+      "optionMode": "auto",
+      "labels": {
+        "entry": ["Private DNS"],
+        "off": ["Off"],
+        "auto": ["Automatic"],
+        "provider": ["Private DNS provider hostname"],
+        "save": ["Save"]
+      },
+      "adbNote": "Standard USB or Wireless debugging works directly.",
+      "batteryGuide": "Open Phone Master > Toolbox > Auto-start management > allow Private DNS Toggle. In Settings > Battery Lab, disable Power Saving Management for this app and lock it in Recents.",
+      "notes": "Very common in Pakistan. Menu location varies between XOS/HiOS versions; Settings search is used automatically if menu walking misses."
+    },
+    {
+      "id": "motorola",
+      "displayName": "Motorola",
+      "manufacturers": ["motorola"],
+      "skin": "MyUX / Hello UI (near-stock)",
+      "androidVersions": "9-15",
+      "path": ["Settings", "Network & internet", "Private DNS"],
+      "intents": [
+        "android.settings.PRIVATE_DNS_SETTINGS",
+        "android.settings.WIRELESS_SETTINGS",
+        "android.settings.SETTINGS"
+      ],
+      "optionMode": "radio",
+      "labels": {
+        "entry": ["Private DNS"],
+        "off": ["Off"],
+        "auto": ["Automatic"],
+        "provider": ["Private DNS provider hostname"],
+        "save": ["Save"]
+      },
+      "adbNote": "Standard USB or Wireless debugging works directly.",
+      "batteryGuide": "Settings > Apps > Private DNS Toggle > App battery usage > Unrestricted.",
+      "notes": "Android 9-11 may nest Private DNS inside Network & internet > Advanced."
+    },
+    {
+      "id": "nothing",
+      "displayName": "Nothing",
+      "manufacturers": ["nothing"],
+      "skin": "Nothing OS",
+      "androidVersions": "12-16",
+      "path": ["Settings", "Network & internet", "Private DNS"],
+      "intents": [
+        "android.settings.PRIVATE_DNS_SETTINGS",
+        "android.settings.WIRELESS_SETTINGS",
+        "android.settings.SETTINGS"
+      ],
+      "optionMode": "radio",
+      "labels": {
+        "entry": ["Private DNS"],
+        "off": ["Off"],
+        "auto": ["Automatic"],
+        "provider": ["Private DNS provider hostname"],
+        "save": ["Save"]
+      },
+      "adbNote": "Standard USB or Wireless debugging works directly.",
+      "batteryGuide": "Settings > Apps > Private DNS Toggle > Battery > Unrestricted.",
+      "notes": "Some users reported mobile-data Private DNS issues on early Nothing OS builds; use Test my DNS to verify."
+    },
+    {
+      "id": "huawei_honor",
+      "displayName": "Huawei / Honor",
+      "manufacturers": ["huawei", "honor"],
+      "skin": "EMUI / MagicOS",
+      "androidVersions": "9-16",
+      "path": ["Settings", "More connections", "Private DNS"],
+      "intents": [
+        "android.settings.PRIVATE_DNS_SETTINGS",
+        "android.settings.WIRELESS_SETTINGS",
+        "android.settings.SETTINGS"
+      ],
+      "optionMode": "auto",
+      "labels": {
+        "entry": ["Private DNS", "Configure Private DNS"],
+        "off": ["Off"],
+        "auto": ["Automatic"],
+        "provider": ["Private DNS provider hostname", "Specified encrypted DNS service", "Configure Private DNS"],
+        "save": ["Save", "OK"]
+      },
+      "adbNote": "Standard USB or Wireless debugging works. Direct mode is confirmed working on Honor MagicOS 10.",
+      "batteryGuide": "Settings > Battery > App launch > Private DNS Toggle > Manage manually (enable Auto-launch and Run in background).",
+      "notes": "EMUI 10 may save changes when pressing Back instead of tapping a Save button. MagicOS exact submenu varies — Settings search is safest."
+    },
+    {
+      "id": "other",
+      "displayName": "Android Phone",
+      "manufacturers": ["nokia", "hmd", "sony", "asus", "lenovo", "zte", "nubia", "lg", "tcl", "sharp"],
+      "skin": "Stock / OEM Android",
+      "androidVersions": "9-16",
+      "path": ["Settings", "Network & internet", "Private DNS"],
+      "altPaths": [
+        ["Settings", "Network & internet", "Advanced", "Private DNS"],
+        ["Settings", "Connections", "More connection settings", "Private DNS"]
+      ],
+      "intents": [
+        "android.settings.PRIVATE_DNS_SETTINGS",
+        "android.settings.WIRELESS_SETTINGS",
+        "android.settings.SETTINGS"
+      ],
+      "optionMode": "auto",
+      "labels": {
+        "entry": ["Private DNS"],
+        "off": ["Off"],
+        "auto": ["Automatic"],
+        "provider": ["Private DNS provider hostname"],
+        "save": ["Save"]
+      },
+      "adbNote": "Standard USB or Wireless debugging works directly.",
+      "batteryGuide": "Settings > Apps > Private DNS Toggle > Battery > Unrestricted.",
+      "notes": "Not individually verified per model skin version; use Direct mode or Settings search for 'Private DNS'."
+    }
+  ]
+}
