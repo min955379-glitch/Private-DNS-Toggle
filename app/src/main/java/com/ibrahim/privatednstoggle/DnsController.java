@@ -25,8 +25,6 @@ public final class DnsController {
 
     public static final String ACTION_PRIVATE_DNS_SETTINGS =
             "android.settings.PRIVATE_DNS_SETTINGS";
-    private static final String DISALLOW_CONFIG_PRIVATE_DNS =
-            "no_config_private_dns";
 
     /** Private DNS exists from Android 9 (API 28) onwards. */
     public static boolean isSupported() {
@@ -147,12 +145,13 @@ public final class DnsController {
         }
     }
 
-    /** True if a work profile / MDM / IT policy locks Private DNS. */
+    /** True if a work profile / MDM / IT policy locks Private DNS (API 29+). */
     public static boolean isPrivateDnsDisallowed(Context c) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false;
         try {
             UserManager um = (UserManager) c.getSystemService(Context.USER_SERVICE);
             if (um == null) return false;
-            return um.hasUserRestriction(DISALLOW_CONFIG_PRIVATE_DNS);
+            return um.hasUserRestriction(UserManager.DISALLOW_CONFIG_PRIVATE_DNS);
         } catch (Exception e) {
             return false;
         }
