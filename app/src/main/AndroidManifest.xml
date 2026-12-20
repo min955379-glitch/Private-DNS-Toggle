@@ -3,17 +3,51 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <queries>
         <package android:name="com.android.settings" />
+        <package android:name="com.samsung.android.settings" />
+        <package android:name="com.miui.settings" />
+        <package android:name="com.xiaomi.settings" />
+        <package android:name="com.coloros.settings" />
+        <package android:name="com.oppo.settings" />
+        <package android:name="com.realme.settings" />
+        <package android:name="com.oneplus.settings" />
+        <package android:name="com.vivo.settings" />
+        <package android:name="com.iqoo.settings" />
+        <package android:name="com.huawei.settings" />
+        <package android:name="com.hihonor.settings" />
+        <package android:name="com.transsion.settings" />
+        <package android:name="com.infinix.settings" />
+        <package android:name="com.tecno.settings" />
+        <package android:name="com.itel.settings" />
+        <package android:name="com.motorola.settings" />
+        <package android:name="com.nothing.settings" />
+        <package android:name="com.lenovo.settings" />
+        <package android:name="com.zte.settings" />
+        <package android:name="com.nubia.settings" />
+        <package android:name="com.google.android.settings" />
         <intent>
             <action android:name="android.settings.PRIVATE_DNS_SETTINGS" />
         </intent>
         <intent>
+            <action android:name="android.settings.WIRELESS_SETTINGS" />
+        </intent>
+        <intent>
             <action android:name="android.settings.SETTINGS" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.APPLICATION_DEVELOPMENT_SETTINGS" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS" />
         </intent>
     </queries>
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <!-- Granted only by the user via ADB (pm grant); enables direct mode. -->
+    <!-- Android 12+ (API 31+): lets subsequent self-updates via PackageInstaller
+         skip the extra system confirmation prompt when Android allows it. -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <!-- Granted once by the user via ADB / Shizuku / LADB; enables Layer 1 direct mode. -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
 
     <application
@@ -21,11 +55,14 @@
         android:theme="@style/AppTheme"
         android:icon="@drawable/ic_launcher"
         android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:supportsRtl="true"
         android:usesCleartextTraffic="false">
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -47,6 +84,16 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_info" />
         </receiver>
+        <receiver
+            android:name=".UpdateInstallReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".PackageReplacedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <service
             android:name=".DnsAccessibilityService"
             android:exported="true"
@@ -61,7 +108,7 @@
         </service>
         <provider
             android:name=".UpdateFileProvider"
-            android:authorities="com.ibrahim.privatednstoggle.fileprovider"
+            android:authorities="${applicationId}.fileprovider"
             android:exported="false"
             android:grantUriPermissions="true">
             <meta-data

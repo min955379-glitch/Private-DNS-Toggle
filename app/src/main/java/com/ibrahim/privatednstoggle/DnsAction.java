@@ -2,52 +2,73 @@ package com.ibrahim.privatednstoggle;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.widget.Toast;
 
-/** Layered toggle flow (v5.0):
- *  1. Direct WRITE_SECURE_SETTINGS write + verify, when granted via ADB.
- *  2. Accessibility automation in the official Private DNS settings
- *     screen (fallback: Settings home), when the service is enabled.
- *  3. Fallback: open Settings with clear manual steps (dialog/toast).
- *  The real state is read first and verified after every change. */
+/** Layered 3-tier Private DNS engine:
+ *  Layer 1 — Direct WRITE_SECURE_SETTINGS write + read-back verify.
+ *  Layer 2 — Smart AccessibilityService automation (brand map + search fallback).
+ *  Layer 3 — Guided manual steps with exact brand path & hostname copied. */
 public final class DnsAction {
     private DnsAction() {}
 
-    public enum Result { ALREADY, DIRECT_DONE, ACCESSIBILITY_STARTED,
-                         FALLBACK_MANUAL, BUSY, ACCESSIBILITY_NOT_RUNNING }
+    public enum Result {
+        ALREADY, DIRECT_DONE, ACCESSIBILITY_STARTED,
+        FALLBACK_MANUAL, BUSY, ACCESSIBILITY_NOT_RUNNING,
+        UNSUPPORTED_ANDROID, ADMIN_LOCKED, INVALID_HOST
+    }
 
-    // Single-trigger guard: one tap = one run. The accessibility service
-    // clears it when it finishes; it also expires so an interrupted run
-    // can never block the next tap forever.
-    static final long ACTIVE_MS = 240_000;
+    static final long ACTIVE_MS = 180_000;
 
     public static Result start(Context c, boolean on) {
-        String host = Prefs.host(c);
+        return start(c, on ? DnsState.Target.ON : DnsState.Target.OFF);
+    }
+
+    public static Result start(Context c, DnsState.Target target) {
+        if (!DnsController.isSupported()) {
+            toast(c, c.getString(R.string.error_android_too_old));
+            return Result.UNSUPPORTED_ANDROID;
+        }
+        if (DnsController.isPrivateDnsDisallowed(c)) {
+            toast(c, c.getString(R.string.error_admin_locked));
+            return Result.ADMIN_LOCKED;
+        }
+
+        String host = DnsProfiles.normalizeHostname(Prefs.host(c));
+        if (target == DnsState.Target.ON && !DnsProfiles.isValidHostname(host)) {
+            toast(c, c.getString(R.string.error_invalid_host));
+            return Result.INVALID_HOST;
+        }
+
         DnsState state = DnsController.readState(c);
-        DebugLog.add(c, "start request on=" + on + " host=" + host
+        DebugLog.add(c, "start request target=" + target + " host=" + host
                 + " realState " + state.describe());
 
-        if (state.matchesTarget(on, host)) {
+        if (state.matchesTarget(target, host)) {
             DebugLog.add(c, "already-target shortcut: " + state.describe());
-            toast(c, on ? c.getString(R.string.already_on, Prefs.profileName(c))
-                        : c.getString(R.string.already_off));
+            toast(c, doneOrAlreadyText(c, target, true));
             DnsWidget.updateAll(c);
             return Result.ALREADY;
         }
 
-        // Layer 1: direct write when the ADB grant is present.
+        if (target == DnsState.Target.ON && DnsController.hasActiveVpn(c)) {
+            toast(c, c.getString(R.string.vpn_warning_short));
+        }
+
+        // Layer 1: Direct write (fastest, works on all brands once granted).
         if (DnsController.hasDirectPermission(c)
-                && DnsController.setDirect(c, on, host)) {
-            toast(c, on ? c.getString(R.string.done_on, Prefs.profileName(c))
-                        : c.getString(R.string.done_off));
+                && DnsController.setDirect(c, target, host)) {
+            toast(c, doneOrAlreadyText(c, target, false));
             DnsWidget.updateAll(c);
             return Result.DIRECT_DONE;
         }
 
-        DebugLog.start(c, on ? "ON host=" + host : "OFF");
-        // Layer 2: accessibility automation inside Settings.
+        DebugLog.start(c, target + " host=" + host);
+
+        // Layer 2: Accessibility automation inside Settings.
         if (DnsController.isAccessibilityOn(c)
                 && !DnsController.isAccessibilityRunning()) {
             DebugLog.add(c, "blocked: accessibility setting on but service not running");
@@ -62,37 +83,47 @@ public final class DnsAction {
                 toast(c, c.getString(R.string.busy_retry));
                 return Result.BUSY;
             }
-            // Pending only once accessibility is really on, so enabling it
-            // in Settings cannot fire a stale toggle.
-            p.edit().putString(Prefs.KEY_PENDING, on ? "on" : "off")
+            p.edit()
+                    .putString(Prefs.KEY_PENDING, Prefs.targetToString(target))
                     .putString(Prefs.KEY_PENDING_HOST, host)
                     .putLong(Prefs.KEY_PENDING_AT, now)
                     .putLong(Prefs.KEY_ACTIVE_AT, now)
                     .apply();
-            toast(c, c.getString(on ? R.string.turning_on : R.string.turning_off));
+            toast(c, turningText(c, target));
             DnsController.openPrivateDnsSettings(c);
             return Result.ACCESSIBILITY_STARTED;
         }
 
-        // Layer 3: manual fallback with clear steps.
-        showManualFallback(c, on, host);
+        // Layer 3: Guided manual mode (auto-copies hostname + brand path).
+        showManualFallback(c, target, host);
         return Result.FALLBACK_MANUAL;
     }
 
-    /** Clear a stuck pending/active state so the user can retry. */
     public static void clearStuck(Context c) {
-        Prefs.get(c).edit().remove(Prefs.KEY_PENDING)
-                .remove(Prefs.KEY_ACTIVE_AT).apply();
+        DnsAccessibilityService.cancelActive();
+        Prefs.get(c).edit()
+                .remove(Prefs.KEY_PENDING)
+                .remove(Prefs.KEY_ACTIVE_AT)
+                .apply();
         DebugLog.add(c, "stuck state cleared by user");
         toast(c, c.getString(R.string.stuck_cleared));
     }
 
-    /** Open Settings plus step-by-step instructions. Uses a dialog when an
-     *  Activity context is available, otherwise a toast + Settings. */
-    public static void showManualFallback(Context c, boolean on, String host) {
-        String steps = on
-                ? c.getString(R.string.manual_steps_on, host)
-                : c.getString(R.string.manual_steps_off);
+    public static void showManualFallback(Context c, DnsState.Target target, String host) {
+        PhoneBrandMap.BrandProfile brand = PhoneBrandStore.currentBrand(c);
+        String path = brand.pathWithoutSettingsPrefix();
+        if (target == DnsState.Target.ON) {
+            copyHost(c, host);
+        }
+        String steps;
+        if (target == DnsState.Target.ON) {
+            steps = c.getString(R.string.manual_steps_brand_on, path, host);
+        } else if (target == DnsState.Target.AUTOMATIC) {
+            steps = c.getString(R.string.manual_steps_brand_auto, path);
+        } else {
+            steps = c.getString(R.string.manual_steps_brand_off, path);
+        }
+
         if (c instanceof Activity && !((Activity) c).isFinishing()) {
             final Activity a = (Activity) c;
             new AlertDialog.Builder(a)
@@ -114,6 +145,33 @@ public final class DnsAction {
             toast(c, c.getString(R.string.fallback_opening) + "\n" + steps);
             DnsController.openPrivateDnsSettings(c);
         }
+    }
+
+    static void copyHost(Context c, String host) {
+        try {
+            ClipboardManager cm = (ClipboardManager)
+                    c.getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null && host != null && !host.isEmpty()) {
+                cm.setPrimaryClip(ClipData.newPlainText("dns_host", host));
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private static String doneOrAlreadyText(Context c, DnsState.Target t, boolean already) {
+        if (t == DnsState.Target.ON) {
+            return c.getString(already ? R.string.already_on : R.string.done_on,
+                    Prefs.profileName(c));
+        }
+        if (t == DnsState.Target.AUTOMATIC) {
+            return c.getString(already ? R.string.already_auto : R.string.done_auto);
+        }
+        return c.getString(already ? R.string.already_off : R.string.done_off);
+    }
+
+    private static String turningText(Context c, DnsState.Target t) {
+        if (t == DnsState.Target.ON) return c.getString(R.string.turning_on);
+        if (t == DnsState.Target.AUTOMATIC) return c.getString(R.string.turning_auto);
+        return c.getString(R.string.turning_off);
     }
 
     static void toast(Context c, String msg) {

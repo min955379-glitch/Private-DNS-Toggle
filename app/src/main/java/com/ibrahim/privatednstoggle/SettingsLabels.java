@@ -3,7 +3,8 @@ package com.ibrahim.privatednstoggle;
 import java.util.Locale;
 
 /** Pure-Java multi-language Settings label matching (unit-testable).
- *  Languages: EN, UR, HI, AR, ES, FR, PT, ID, TR, RU.
+ *  Languages: EN, UR, HI, AR, ZH (Hans/Hant), BN, FA, DE, ES, FR, PT,
+ *  ID, TR, RU, JA, KO (search/entry).
  *  Matching is exact after normalisation (trim, collapse whitespace,
  *  case-fold), so a row is never tapped on a loose substring guess. */
 public final class SettingsLabels {
@@ -20,6 +21,14 @@ public final class SettingsLabels {
         "बंद",
         // AR
         "إيقاف", "متوقف", "إيقاف التشغيل",
+        // ZH
+        "关闭", "关", "關閉", "關",
+        // BN
+        "বন্ধ",
+        // FA
+        "خاموش",
+        // DE
+        "Aus",
         // ES
         "Desactivado", "Apagado",
         // FR
@@ -39,32 +48,59 @@ public final class SettingsLabels {
         "خودکار", "خودکار (تجویز کردہ)",
         "स्वचालित", "स्वचालित (अनुशंसित)",
         "تلقائي", "تلقائي (موصى به)",
+        "自动", "自动（推荐）", "自動", "自動（建議）",
+        "স্বয়ংক্রিয়", "স্বয়ংক্রিয়",
+        "خودکار (پیشنهادی)",
+        "Automatisch", "Automatisch (empfohlen)",
         "Automático", "Automático (recomendado)",
         "Automatique", "Automatique (recommandé)",
-        "Automático", "Automático (recomendado)",
         "Otomatis", "Otomatis (direkomendasikan)",
         "Otomatik", "Otomatik (önerilen)",
         "Автоматически", "Автоматически (рекомендуется)", "Авто"
     };
 
     public static final String[] PROVIDER = {
+        // EN (AOSP, Samsung, ColorOS, realme UI, OxygenOS, EMUI/MagicOS)
         "Private DNS provider hostname", "Private DNS Provider Hostname",
-        "Designated Private DNS", "Provider hostname", "Specified DNS",
-        "Private DNS hostname", "Custom DNS", "Private DNS provider",
+        "Designated Private DNS", "Designated private DNS",
+        "Designated private DNS provider", "Specified Private DNS",
+        "Specify private DNS provider", "Specified encrypted DNS service",
+        "Configure Private DNS", "Provider hostname", "Specified DNS",
+        "Private DNS hostname", "Custom DNS", "Custom private DNS",
+        "Private DNS provider", "Private DNS provider name",
+        "Hostname of the DNS provider",
+        // UR
         "نجی DNS فراہم کنندہ کا ہوسٹ نام", "مقررہ نجی DNS",
         "فراہم کنندہ کا ہوسٹ نام", "پرائیویٹ DNS فراہم کنندہ کا ہوسٹ نام",
+        // HI
         "निजी DNS प्रदाता होस्टनाम", "निर्दिष्ट निजी DNS", "प्रदाता होस्टनाम",
+        // AR
         "اسم مضيف مزود DNS الخاص", "DNS الخاص المعيّن", "اسم مضيف المزود",
+        // ZH
+        "私人 DNS 提供商主机名", "指定 DNS", "指定私人 DNS",
+        "私人 DNS 提供者主機名稱", "私人DNS提供商主机名", "指定加密 DNS 服务",
+        // BN
+        "প্রাইভেট DNS প্রদানকারীর হোস্টনাম", "নির্ধারিত প্রাইভেট DNS",
+        // FA
+        "نام میزبان ارائه‌دهنده DNS خصوصی", "DNS خصوصی تعیین‌شده",
+        // DE
+        "Hostname des privaten DNS-Anbieters", "Hostnamen des privaten DNS-Anbieters",
+        // ES
         "Nombre de host del proveedor de DNS privado", "DNS privado designado",
         "Nombre de host del proveedor",
+        // FR
         "Nom d'hôte du fournisseur DNS privé", "DNS privé désigné",
         "Nom d'hôte du fournisseur",
+        // PT
         "Nome do host do provedor de DNS privado", "DNS privado designado",
         "Nome do host do provedor",
+        // ID
         "Nama host penyedia DNS Pribadi", "DNS Pribadi yang ditentukan",
         "Nama host penyedia",
+        // TR
         "Özel DNS sağlayıcı ana makine adı", "Belirlenen Özel DNS",
         "Sağlayıcı ana makine adı",
+        // RU
         "Имя хоста поставщика частного DNS", "Указанный частный DNS",
         "Имя хоста поставщика", "Частный DNS-сервер"
     };
@@ -74,53 +110,100 @@ public final class SettingsLabels {
         "محفوظ کریں", "ٹھیک ہے", "ہو گیا",
         "सहेजें", "ठीक है", "हो गया",
         "حفظ", "موافق", "تم",
+        "保存", "确定", "儲存", "確定",
+        "সংরক্ষণ", "সংরক্ষণ করুন", "ঠিক আছে",
+        "ذخیره", "تایید",
+        "Speichern", "Fertig",
         "Guardar", "Aceptar", "Listo", "Hecho",
         "Enregistrer", "Terminé",
-        "Salvar", "Guardar", "Concluído", "Pronto",
+        "Salvar", "Concluído", "Pronto",
         "Simpan", "Selesai",
         "Kaydet", "Tamam", "Bitti",
         "Сохранить", "ОК", "Готово"
     };
 
     public static final String[] PRIVATE_DNS = {
-        "Private DNS",
+        "Private DNS", "Configure Private DNS",
         "نجی DNS", "پرائیویٹ DNS",
         "निजी DNS",
         "DNS الخاص",
+        "私人 DNS", "私人DNS", "加密 DNS",
+        "প্রাইভেট DNS",
+        "DNS خصوصی",
+        "Privates DNS",
         "DNS privado",
         "DNS privé",
-        "DNS privado",
         "DNS Pribadi",
         "Özel DNS",
-        "Частный DNS", "Приватный DNS"
+        "Частный DNS", "Приватный DNS",
+        "プライベート DNS", "프라이빗 DNS"
     };
 
     public static final String[] NAV = {
+        // EN (including singular "Other Connection" for Infinix HOT 50 Pro+!)
         "Network & internet", "Network & Internet", "Connections",
         "More connections", "More connection settings",
         "Connection & sharing", "More connectivity options",
         "Other wireless connections", "Other connection settings",
-        "Wi-Fi & network", "SIM & Network Settings", "Advanced",
-        "Hotspot & Connections", "Multi-Device Connection",
+        "Other Connection", "Other connections",
+        "Other networks and connections", "Wi-Fi & network",
+        "SIM & Network Settings", "Hotspot & Connections",
+        "Multi-Device Connection", "More settings", "More", "Advanced",
+        "Connectivity", "Network",
+        // UR
         "نیٹ ورک اور انٹرنیٹ", "کنکشنز", "مزید کنکشنز",
-        "کنکشن اور شیئرنگ", "جدید ترتیبات",
+        "مزید کنکشن ترتیبات", "کنکشن اور شیئرنگ", "جدید ترتیبات",
+        // HI
         "नेटवर्क और इंटरनेट", "कनेक्शन", "अधिक कनेक्शन",
         "कनेक्शन और साझाकरण", "उन्नत",
+        // AR
         "الشبكة والإنترنت", "الاتصالات", "المزيد من الاتصالات",
         "الاتصال والمشاركة", "خيارات اتصال أخرى", "متقدم",
+        // ZH
+        "网络和互联网", "连接", "更多连接", "更多连接设置",
+        "连接与共享", "其他无线连接", "高級", "高级", "更多連線設定", "連線與共用",
+        // BN
+        "নেটওয়ার্ক ও ইন্টারনেট", "সংযোগ", "আরও সংযোগ", "উন্নত",
+        // FA
+        "شبکه و اینترنت", "اتصالات", "اتصالات بیشتر", "پیشرفته",
+        // DE
+        "Netzwerk & Internet", "Verbindungen", "Weitere Verbindungseinstellungen",
+        "Weitere Verbindungen", "Erweitert",
+        // ES
         "Red e Internet", "Conexiones", "Más conexiones",
         "Conexión y uso compartido", "Más opciones de conectividad", "Avanzado",
+        // FR
         "Réseau et Internet", "Connexions", "Plus de connexions",
         "Connexion et partage", "Plus d'options de connectivité", "Avancé",
+        // PT
         "Rede e Internet", "Conexões", "Mais conexões",
         "Conexão e compartilhamento", "Mais opções de conectividade", "Avançado",
+        // ID
         "Jaringan & internet", "Koneksi", "Koneksi lainnya",
         "Koneksi & berbagi", "Opsi konektivitas lainnya", "Lanjutan",
+        // TR
         "Ağ ve internet", "Bağlantılar", "Diğer bağlantılar",
         "Bağlantı ve paylaşım", "Diğer bağlantı seçenekleri", "Gelişmiş",
+        // RU
         "Сеть и интернет", "Подключения", "Другие подключения",
         "Подключение и общий доступ", "Дополнительные параметры подключения",
         "Дополнительно", "Расширенные настройки"
+    };
+
+    /** Words matching the Settings app search button/box across languages. */
+    public static final String[] SEARCH_LABELS = {
+        "Search settings", "Search Settings", "Search",
+        "ترتیبات تلاش کریں", "تلاش کریں", "تلاش",
+        "بحث في الإعدادات", "بحث",
+        "सेटिंग खोजें", "खोजें",
+        "搜索设置", "搜索", "搜尋設定", "搜尋",
+        "Einstellungen durchsuchen", "Suchen",
+        "Buscar ajustes", "Buscar",
+        "Rechercher dans les paramètres", "Rechercher",
+        "Pesquisar configurações", "Pesquisar",
+        "Cari setelan", "Cari",
+        "Ayarlarda ara", "Ara",
+        "Поиск в настройках", "Поиск"
     };
 
     public static String[] labels(Category c) {
@@ -150,29 +233,50 @@ public final class SettingsLabels {
         return false;
     }
 
-    /** A "Private DNS" settings row: exact label, or a label that starts
-     *  with it (summary appended) but is not the provider-hostname option. */
+    public static boolean isSearchTriggerText(String text) {
+        if (text == null) return false;
+        String n = normalize(text);
+        if (n.isEmpty()) return false;
+        for (String label : SEARCH_LABELS) {
+            if (n.equals(normalize(label))) return true;
+        }
+        return n.startsWith("search ") || n.startsWith("ترتیبات")
+                || n.contains("search settings");
+    }
+
+    /** A "Private DNS" settings row: exact label, or label followed by a
+     *  summary separator (":", "·", "-", "—", "(", ",", newline) or a known
+     *  status value/hostname after a space. Never matches the 3rd option label. */
     public static boolean isPrivateDnsRow(String text) {
         if (text == null) return false;
         if (matches(text, Category.PROVIDER)) return false;
         if (matches(text, Category.PRIVATE_DNS)) return true;
-        String n = normalize(text);
+        String raw = text.trim();
+        String n = normalize(raw);
         for (String label : PRIVATE_DNS) {
             String l = normalize(label);
             if (n.startsWith(l) && n.length() > l.length()) {
                 String rest = n.substring(l.length());
-                // Summary separators only: "Private DNS: Off", "Private DNS · ..."
                 if (rest.startsWith(":") || rest.startsWith("·")
                         || rest.startsWith("-") || rest.startsWith("—")
-                        || rest.startsWith("(")) return true;
+                        || rest.startsWith("(") || rest.startsWith(",")) {
+                    return true;
+                }
+                if (rest.startsWith(" ")) {
+                    String tail = rest.trim();
+                    if (matches(tail, Category.OFF)
+                            || matches(tail, Category.AUTOMATIC)
+                            || DnsProfiles.isValidHostname(tail)
+                            || raw.contains("\n")) {
+                        return true;
+                    }
+                }
             }
         }
         return false;
     }
 
-    /** Classify a view-id resource name (e.g. "com.android.settings:id/...").
-     *  Returns the category the id suggests, or null. Structure/id matching
-     *  complements label matching on OEM screens. */
+    /** Classify a view-id resource name (e.g. "com.android.settings:id/..."). */
     public static Category classifyViewId(String viewId) {
         if (viewId == null) return null;
         String id = viewId.toLowerCase(Locale.ROOT);
@@ -188,11 +292,26 @@ public final class SettingsLabels {
             }
             return Category.PRIVATE_DNS;
         }
-        if (id.equals("button1") || id.contains("save") || id.contains("confirm")) {
+        if (id.equals("button1")
+                || ((id.contains("save") || id.contains("confirm"))
+                    && !id.contains("saver") && !id.contains("power_save"))) {
             return Category.SAVE;
         }
         if (id.contains("network") || id.contains("connection")
                 || id.contains("connectivity")) return Category.NAV;
         return null;
+    }
+
+    public static boolean isSearchViewId(String viewId) {
+        if (viewId == null) return false;
+        String id = viewId.toLowerCase(Locale.ROOT);
+        int slash = id.lastIndexOf('/');
+        if (slash >= 0) id = id.substring(slash + 1);
+        return id.contains("search_action_bar")
+                || id.contains("search_bar")
+                || id.contains("search_src_text")
+                || id.contains("search_edit")
+                || id.equals("menu_search")
+                || id.equals("search");
     }
 }

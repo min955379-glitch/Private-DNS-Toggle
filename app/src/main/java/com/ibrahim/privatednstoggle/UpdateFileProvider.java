@@ -11,9 +11,9 @@ import android.provider.OpenableColumns;
 import java.io.File;
 import java.io.FileNotFoundException;
 
-/** Minimal provider serving only the downloaded update APK from cache.
- *  The file name is fixed and the canonical path is checked, so no
- *  other file can be reached through this provider. */
+/** Serves only the downloaded update APK from cache/updates as a fallback for
+ *  ACTION_VIEW when PackageInstaller cannot be used. Fixed filename + strict
+ *  canonical directory boundary check (with File.separator). */
 public class UpdateFileProvider extends ContentProvider {
     static final String APK_NAME = "PrivateDnsToggle.apk";
 
@@ -21,10 +21,13 @@ public class UpdateFileProvider extends ContentProvider {
         if (!APK_NAME.equals(uri.getLastPathSegment())) {
             throw new FileNotFoundException();
         }
+        if (getContext() == null) throw new FileNotFoundException();
         File dir = new File(getContext().getCacheDir(), "updates");
         File f = new File(dir, APK_NAME);
         try {
-            if (!f.getCanonicalPath().startsWith(dir.getCanonicalPath())) {
+            String dirPath = dir.getCanonicalPath();
+            String filePath = f.getCanonicalPath();
+            if (!filePath.startsWith(dirPath + File.separator)) {
                 throw new FileNotFoundException();
             }
         } catch (java.io.IOException e) {
@@ -50,7 +53,7 @@ public class UpdateFileProvider extends ContentProvider {
                 new String[]{OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE});
         try {
             File f = file(uri);
-            c.addRow(new Object[]{f.getName(), f.length()});
+            if (f.exists()) c.addRow(new Object[]{f.getName(), f.length()});
         } catch (FileNotFoundException ignored) {}
         return c;
     }

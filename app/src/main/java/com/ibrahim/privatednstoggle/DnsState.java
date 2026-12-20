@@ -1,14 +1,19 @@
 package com.ibrahim.privatednstoggle;
 
+import java.util.Locale;
+
 /** Pure-Java interpretation of Settings.Global private_dns_mode /
  *  private_dns_specifier values (no Android dependencies, unit-testable).
  *
  *  Android values: mode "off", "opportunistic" (Automatic), or "hostname"
- *  (designated provider, specifier holds the hostname). A missing mode
- *  means the platform default, which is Automatic/opportunistic. */
+ *  (Private DNS provider hostname, specifier holds the hostname). A missing
+ *  mode means the platform default, which is Automatic/opportunistic. */
 public final class DnsState {
 
     public enum Mode { OFF, AUTOMATIC, HOSTNAME, UNKNOWN }
+
+    /** Target action the user asked for. */
+    public enum Target { ON, AUTOMATIC, OFF }
 
     public static final String KEY_MODE = "private_dns_mode";
     public static final String KEY_SPECIFIER = "private_dns_specifier";
@@ -17,7 +22,7 @@ public final class DnsState {
     public static final String VALUE_HOSTNAME = "hostname";
 
     public final Mode mode;
-    public final String specifier; // trimmed, "" when absent
+    public final String specifier;    // trimmed, "" when absent
     public final String rawMode;      // exactly as Settings.Global held it
     public final String rawSpecifier;
 
@@ -28,7 +33,7 @@ public final class DnsState {
         if (rawMode == null || rawMode.trim().isEmpty()) {
             this.mode = Mode.AUTOMATIC; // platform default
         } else {
-            String m = rawMode.trim().toLowerCase(java.util.Locale.ROOT);
+            String m = rawMode.trim().toLowerCase(Locale.ROOT);
             if (VALUE_OFF.equals(m)) this.mode = Mode.OFF;
             else if (VALUE_AUTOMATIC.equals(m) || "automatic".equals(m)) this.mode = Mode.AUTOMATIC;
             else if (VALUE_HOSTNAME.equals(m)) this.mode = Mode.HOSTNAME;
@@ -43,25 +48,31 @@ public final class DnsState {
 
     public boolean isOff() { return mode == Mode.OFF; }
 
-    /** Does this real state already match the requested target? */
-    public boolean matchesTarget(boolean wantOn, String wantHost) {
-        if (wantOn) {
+    public boolean isAutomatic() { return mode == Mode.AUTOMATIC; }
+
+    public boolean matchesTarget(Target target, String wantHost) {
+        if (target == Target.ON) {
             return isOn() && wantHost != null
                     && specifier.equalsIgnoreCase(wantHost.trim());
         }
+        if (target == Target.AUTOMATIC) return isAutomatic();
         return isOff();
     }
 
-    /** For debug logs: raw private_dns_mode/specifier + interpretation.
-     *  The already-ON shortcut fires only when mode is exactly
-     *  "hostname" and the specifier equals the chosen host — a retained
-     *  specifier with mode "off"/"opportunistic" is NOT already ON. */
+    /** Convenience overload for boolean ON/OFF checks. */
+    public boolean matchesTarget(boolean wantOn, String wantHost) {
+        return matchesTarget(wantOn ? Target.ON : Target.OFF, wantHost);
+    }
+
     public String describe() {
         return "mode=" + rawMode + " specifier=" + rawSpecifier
                 + " interpreted=" + mode + " isOn=" + isOn();
     }
 
-    /** Verify-after-change check; same semantics as matchesTarget. */
+    public boolean verify(Target target, String wantHost) {
+        return matchesTarget(target, wantHost);
+    }
+
     public boolean verify(boolean wantOn, String wantHost) {
         return matchesTarget(wantOn, wantHost);
     }

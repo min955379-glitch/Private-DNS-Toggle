@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Flat themes: no gradients, no shadows/elevation. Radius 12dp is
-         applied by the shape drawables and programmatic backgrounds. -->
+    <!-- Flat themes: no gradients, no shadows/elevation. API 26-34. -->
     <style name="AppTheme.Dark" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/dark_bg</item>
         <item name="android:statusBarColor">@color/dark_bg</item>
@@ -20,6 +19,5 @@
         <item name="android:textColorSecondary">@color/light_secondary</item>
         <item name="android:colorAccent">@color/light_on_bg</item>
     </style>
-    <!-- Default theme used before the saved choice is applied in code. -->
     <style name="AppTheme" parent="AppTheme.Dark" />
 </resources>

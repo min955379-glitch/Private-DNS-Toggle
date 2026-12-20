@@ -4,22 +4,20 @@ import static org.junit.Assert.*;
 import org.junit.Test;
 
 public class OptionSelectionTest {
-    @Test public void turnOnTargetsOnlyProviderNeverAutomaticOrOff() {
-        assertEquals(SettingsLabels.Category.PROVIDER,
-                OptionSelection.targetCategory(true));
+    @Test public void mapsAllThreeTargetsStrictly() {
         assertEquals(SettingsLabels.Category.OFF,
-                OptionSelection.targetCategory(false));
-        assertTrue(OptionSelection.isForbidden(true,
-                SettingsLabels.Category.AUTOMATIC));
-        assertTrue(OptionSelection.isForbidden(true,
-                SettingsLabels.Category.OFF));
-        assertTrue(OptionSelection.isForbidden(false,
-                SettingsLabels.Category.AUTOMATIC));
-        assertTrue(OptionSelection.isForbidden(false,
-                SettingsLabels.Category.PROVIDER));
-        assertFalse(OptionSelection.isForbidden(true,
-                SettingsLabels.Category.PROVIDER));
-        assertFalse(OptionSelection.isForbidden(false,
-                SettingsLabels.Category.OFF));
+                OptionSelection.targetCategory(DnsState.Target.OFF));
+        assertEquals(SettingsLabels.Category.AUTOMATIC,
+                OptionSelection.targetCategory(DnsState.Target.AUTOMATIC));
+        assertEquals(SettingsLabels.Category.PROVIDER,
+                OptionSelection.targetCategory(DnsState.Target.ON));
+        assertEquals(0, OptionSelection.targetIndex(DnsState.Target.OFF));
+        assertEquals(1, OptionSelection.targetIndex(DnsState.Target.AUTOMATIC));
+        assertEquals(2, OptionSelection.targetIndex(DnsState.Target.ON));
+        assertTrue(OptionSelection.isForbidden(DnsState.Target.ON, SettingsLabels.Category.OFF));
+        assertTrue(OptionSelection.isForbidden(DnsState.Target.ON, SettingsLabels.Category.AUTOMATIC));
+        assertFalse(OptionSelection.isForbidden(DnsState.Target.ON, SettingsLabels.Category.PROVIDER));
+        assertFalse(OptionSelection.isForbidden(DnsState.Target.AUTOMATIC, SettingsLabels.Category.AUTOMATIC));
+        assertTrue(OptionSelection.isForbidden(DnsState.Target.AUTOMATIC, SettingsLabels.Category.PROVIDER));
     }
 }
