@@ -376,7 +376,7 @@ public class MainActivity extends Activity {
         LinearLayout autoRow = new LinearLayout(this);
         autoRow.setOrientation(LinearLayout.HORIZONTAL);
         autoRow.setGravity(Gravity.CENTER_VERTICAL);
-        autoRow.setMinHeight(dp(ThemePalette.MIN_TOUCH_DP));
+        autoRow.setMinimumHeight(dp(ThemePalette.MIN_TOUCH_DP));
         TextView autoLabel = new TextView(this);
         autoLabel.setText(R.string.update_auto_toggle);
         autoLabel.setTextColor(text);
