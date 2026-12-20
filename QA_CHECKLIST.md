@@ -157,3 +157,12 @@ Pro+; add NOTE 50 and any newly claimed brand before claiming support):
 - [ ] v5.3: accessibility setting ON but service not running shows
       turn OFF/ON message; BUSY shows "A change is already running" and
       Reset stuck toggle allows retry.
+
+- [ ] v5.4: Samsung One UI dialog with no radio nodes (clickable
+      private_dns_mode_*_layout rows, Off Selected, field disabled):
+      Turn ON clicks only the provider row, Selected marker flips,
+      field enables, correct hostname not retyped, Save, dialog
+      closes, real mode/specifier verified, then Home. App + widget.
+- [ ] v5.4: Turn OFF clicks only the Off row, Save, verify, Home.
+- [ ] v5.4: with mode=off but hostname retained, Turn ON does NOT
+      say "already ON"; debug log shows raw mode/specifier at start.

@@ -1,7 +1,7 @@
 {
-  "versionCode": 43,
-  "versionName": "5.3",
+  "versionCode": 44,
+  "versionName": "5.4",
   "apkUrl": "https://raw.githubusercontent.com/min955379-glitch/Private-DNS-Toggle/main/PrivateDnsToggle.apk.b64",
-  "sha256": "34e9ca71881582b1d1d9d26f270416908742a9b22522bb7e11bf3530472373ea",
-  "changelog": "Private DNS Toggle 5.3\n- Structure-first dialog detection: 3 radios by order (Off, Automatic, Provider), labels only confirm\n- Fix dialog-title tap loop, bounds-only visibility, real radio checked state\n- No silent failures: bounded retries, named stopped step, dialog left open\n- Copy debug report includes bounds and window"
+  "sha256": "d6f95f9b14633636daf3fbdf8040c1b1c395c07a4ac8914b4392eace97942bc1",
+  "changelog": "Private DNS Toggle 5.4\n- Fix Samsung One UI dialog with no radio nodes: clickable private_dns_mode row containers detected by view-id/labels/order\n- Turn ON clicks only the provider row, verifies Selected marker + field enabling; Turn OFF only the Off row\n- Raw private_dns_mode/specifier logged at start; already-ON only when mode=hostname with matching specifier"
 }

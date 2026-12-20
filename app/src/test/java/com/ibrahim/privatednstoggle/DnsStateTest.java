@@ -33,6 +33,21 @@ public class DnsStateTest {
         assertFalse(new DnsState("hostname", null).isOn());
     }
 
+    @Test public void retainedSpecifierWithOffOrAutomaticIsNotAlreadyOn() {
+        // Exact v5.3 dump situation: hostname retained in the field /
+        // specifier while the dialog shows Off. Shortcut must not fire.
+        assertFalse(new DnsState("off", "dns.adguard-dns.com")
+                .matchesTarget(true, "dns.adguard-dns.com"));
+        assertFalse(new DnsState("opportunistic", "dns.adguard-dns.com")
+                .matchesTarget(true, "dns.adguard-dns.com"));
+        assertFalse(new DnsState(null, "dns.adguard-dns.com")
+                .matchesTarget(true, "dns.adguard-dns.com"));
+        assertTrue(new DnsState("hostname", "dns.adguard-dns.com")
+                .matchesTarget(true, "dns.adguard-dns.com"));
+        assertTrue(new DnsState("off", "dns.adguard-dns.com")
+                .describe().contains("mode=off"));
+    }
+
     @Test public void unknownMode() {
         assertEquals(DnsState.Mode.UNKNOWN, new DnsState("weird", "x").mode);
     }

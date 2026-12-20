@@ -26,8 +26,11 @@ public final class DnsAction {
     public static Result start(Context c, boolean on) {
         String host = Prefs.host(c);
         DnsState state = DnsController.readState(c);
+        DebugLog.add(c, "start request on=" + on + " host=" + host
+                + " realState " + state.describe());
 
         if (state.matchesTarget(on, host)) {
+            DebugLog.add(c, "already-target shortcut: " + state.describe());
             toast(c, on ? c.getString(R.string.already_on, Prefs.profileName(c))
                         : c.getString(R.string.already_off));
             DnsWidget.updateAll(c);

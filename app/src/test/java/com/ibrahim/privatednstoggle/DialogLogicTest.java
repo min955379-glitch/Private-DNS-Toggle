@@ -293,4 +293,228 @@ public class DialogLogicTest {
         assertTrue(OptionSelection.isForbidden(false,
                 SettingsLabels.Category.PROVIDER));
     }
+
+    // ---- v5.4: exact real dump fixture (radios=0, row containers) ----
+
+    private static Fake dumpNode(String text, String id, String cls,
+                                 boolean clickable, boolean editable,
+                                 boolean enabled,
+                                 int l, int t, int r, int b) {
+        Fake f = new Fake(text, t).bounds(l, t, r, b);
+        f.viewId = id; f.cls = cls; f.clickable = clickable;
+        f.editable = editable; f.enabled = enabled; f.window = 16995;
+        return f;
+    }
+
+    /** Node-for-node copy of Ibrahim's v5.3 debug dump (20 Dec 2026):
+     *  no radio nodes; three clickable LinearLayout mode rows, Off
+     *  Selected, hostname field disabled with the correct host. */
+    private static Fake exactDumpDialog() {
+        Fake root = dumpNode(null, null, "android.widget.FrameLayout",
+                false, false, true, 0, 785, 1080, 2298);
+        root.add(dumpNode("Private DNS",
+                "com.android.settings:id/alertTitle",
+                "android.widget.TextView", false, false, true,
+                96, 875, 984, 941));
+        Fake scroll = dumpNode(null, null, "android.widget.ScrollView",
+                false, false, true, 28, 941, 1052, 2119);
+        root.add(scroll);
+        scroll.add(dumpNode("Private DNS uses a secure DNS connection "
+                + "that can prevent others on your network from seeing "
+                + "the websites you visit.",
+                "com.android.settings:id/private_dns_base_summary",
+                "android.widget.TextView", false, false, true,
+                90, 975, 990, 1133));
+        Fake off = dumpNode("Off Selected Use your network's default "
+                + "DNS servers, which may or may not be secure.",
+                "com.android.settings:id/private_dns_mode_off_layout",
+                "android.widget.LinearLayout", true, false, true,
+                73, 1144, 990, 1381);
+        off.add(dumpNode("Off",
+                "com.android.settings:id/radio_summary_one",
+                "android.widget.TextView", false, false, true,
+                202, 1183, 922, 1249));
+        off.add(dumpNode("Use your network's default DNS servers, "
+                + "which may or may not be secure.",
+                "com.android.settings:id/private_dns_mode_off_summary",
+                "android.widget.TextView", false, false, true,
+                202, 1249, 922, 1342));
+        scroll.add(off);
+        Fake auto = dumpNode("Automatic (recommended) Not selected Use "
+                + "your network's default DNS servers, which may or "
+                + "may not be secure.",
+                "com.android.settings:id/private_dns_mode_opportunistic_layout",
+                "android.widget.LinearLayout", true, false, true,
+                73, 1384, 990, 1667);
+        auto.add(dumpNode("Automatic (recommended)",
+                "com.android.settings:id/radio_summary_two",
+                "android.widget.TextView", false, false, true,
+                202, 1423, 922, 1489));
+        auto.add(dumpNode("Use recommended secure DNS servers. If the "
+                + "secure DNS servers aren't available, your network's "
+                + "default servers will be used instead.",
+                "com.android.settings:id/private_dns_mode_opportunistic_summary",
+                "android.widget.TextView", false, false, true,
+                202, 1489, 922, 1628));
+        scroll.add(auto);
+        Fake provider = dumpNode("Use recommended secure DNS servers. "
+                + "If the secure DNS servers aren't available, your "
+                + "network's default servers will be used instead. Not "
+                + "selected Set your own private DNS provider. If the "
+                + "DNS provider you set is unavailable, your phone "
+                + "won't be able to connect to the internet at all.",
+                "com.android.settings:id/private_dns_mode_provider_layout",
+                "android.widget.LinearLayout", true, false, true,
+                73, 1670, 990, 1953);
+        provider.add(dumpNode("Private DNS provider hostname",
+                "com.android.settings:id/radio_summary_three",
+                "android.widget.TextView", false, false, true,
+                202, 1709, 922, 1775));
+        provider.add(dumpNode("Set your own private DNS provider. If "
+                + "the DNS provider you set is unavailable, your phone "
+                + "won't be able to connect to the internet at all.",
+                "com.android.settings:id/private_dns_mode_provider_summary",
+                "android.widget.TextView", false, false, true,
+                202, 1775, 922, 1914));
+        scroll.add(provider);
+        scroll.add(dumpNode("dns.adguard-dns.com",
+                "com.android.settings:id/private_dns_mode_provider_hostname",
+                "android.widget.EditText", true, true, false,
+                73, 1984, 990, 2119));
+        root.add(dumpNode("Cancel", "android:id/button2",
+                "android.widget.Button", true, false, true,
+                96, 2119, 561, 2220));
+        root.add(dumpNode("Save", "android:id/button1",
+                "android.widget.Button", true, false, true,
+                564, 2119, 984, 2220));
+        return root;
+    }
+
+    @Test public void exactDumpRowContainersNoRadios() {
+        DialogLogic.Dialog d = DialogLogic.detect(
+                Arrays.<DialogLogic.Node>asList(exactDumpDialog()));
+        assertNotNull(d);
+        assertTrue(d.byStructure);
+        assertEquals(DialogLogic.OptionKind.ROW, d.optionKind);
+        assertEquals(0, d.radios.size());
+        assertTrue(d.hasThreeOptions());
+        assertEquals(0, d.checkedIndex()); // Off Selected
+        assertTrue(d.targetChecked(false));
+        assertFalse(d.targetChecked(true));
+        // Turn ON target is ONLY the provider row, never Off/Automatic.
+        assertEquals("com.android.settings:id/private_dns_mode_provider_layout",
+                d.targetOption(true).viewId());
+        assertEquals("com.android.settings:id/private_dns_mode_off_layout",
+                d.targetOption(false).viewId());
+        assertEquals(SettingsLabels.Category.OFF, d.labelCategories.get(0));
+        assertEquals(SettingsLabels.Category.AUTOMATIC,
+                d.labelCategories.get(1));
+        assertEquals(SettingsLabels.Category.PROVIDER,
+                d.labelCategories.get(2));
+        assertFalse(d.labelDisagreesWithOrder);
+        // Disabled field with correct host: wait, never type into it.
+        assertNotNull(d.editable);
+        assertFalse(d.editable.enabled());
+        assertEquals(DialogLogic.FieldAction.WAIT_ENABLED,
+                DialogLogic.fieldAction(d.editable,
+                        "Enter hostname of DNS provider",
+                        "dns.adguard-dns.com"));
+        assertEquals("Save", d.save.text());
+        // Gesture points land inside the provider row bounds.
+        DialogLogic.Node row = d.targetOption(true);
+        int gx = DialogLogic.rowGestureLeftX(row);
+        int gy = DialogLogic.rowGestureY(row);
+        assertTrue(gx > row.left() && gx < row.right());
+        assertTrue(gy > row.top() && gy < row.bottom());
+    }
+
+    @Test public void exactDumpAfterProviderTapSelectedAndFieldEnabled() {
+        Fake root = exactDumpDialog();
+        // Simulate the tap result: markers flip, field enables, host
+        // already correct so it must not be retyped.
+        for (DialogLogic.Node n : DialogLogic.flatten(
+                Arrays.<DialogLogic.Node>asList(root))) {
+            Fake f = (Fake) n;
+            if (f.viewId != null && f.viewId.endsWith("_off_layout")) {
+                f.text = "Off Not selected summary";
+            }
+            if (f.viewId != null && f.viewId.endsWith("_provider_layout")) {
+                f.text = "Private DNS provider hostname Selected summary";
+            }
+            if (f.editable) f.enabled = true;
+        }
+        DialogLogic.Dialog d = DialogLogic.detect(
+                Arrays.<DialogLogic.Node>asList(root));
+        assertNotNull(d);
+        assertEquals(2, d.checkedIndex());
+        assertTrue(d.targetChecked(true));
+        assertEquals(DialogLogic.FieldAction.SKIP_ALREADY_SET,
+                DialogLogic.fieldAction(d.editable,
+                        "Enter hostname of DNS provider",
+                        "dns.adguard-dns.com"));
+    }
+
+    @Test public void rowIdsOnlyUnknownLabels() {
+        Fake root = exactDumpDialog();
+        for (DialogLogic.Node n : DialogLogic.flatten(
+                Arrays.<DialogLogic.Node>asList(root))) {
+            Fake f = (Fake) n;
+            if (f.text != null && f.text.contains("Selected")) {
+                f.text = "Xyz Selected";
+            } else if (f.text != null && f.text.contains("Not selected")) {
+                f.text = "Xyz Not selected";
+            } else if (!f.editable) {
+                f.text = "Xyz";
+            }
+        }
+        DialogLogic.Dialog d = DialogLogic.detect(
+                Arrays.<DialogLogic.Node>asList(root));
+        assertNotNull(d);
+        assertTrue(d.rowMode());
+        assertEquals(0, d.checkedIndex());
+        assertTrue(d.targetOption(true).viewId()
+                .endsWith("private_dns_mode_provider_layout"));
+    }
+
+    @Test public void rowLabelsOnlyNoModeIds() {
+        Fake root = exactDumpDialog();
+        for (DialogLogic.Node n : DialogLogic.flatten(
+                Arrays.<DialogLogic.Node>asList(root))) {
+            Fake f = (Fake) n;
+            if (f.viewId != null && f.viewId.contains("_layout")) {
+                f.viewId = null;
+            }
+        }
+        DialogLogic.Dialog d = DialogLogic.detect(
+                Arrays.<DialogLogic.Node>asList(root));
+        assertNotNull(d);
+        assertTrue(d.rowMode());
+        assertEquals(0, d.checkedIndex());
+        assertEquals(2, d.targetIndex(true));
+        assertEquals(SettingsLabels.Category.PROVIDER,
+                d.labelCategories.get(2));
+    }
+
+    @Test public void selectedMarkerParsing() {
+        Fake sel = new Fake("Off Selected summary", 0);
+        Fake notSel = new Fake("Automatic Not selected summary", 0);
+        Fake none = new Fake("Off summary", 0);
+        assertEquals(Boolean.TRUE, DialogLogic.selectedMarker(sel));
+        assertEquals(Boolean.FALSE, DialogLogic.selectedMarker(notSel));
+        assertNull(DialogLogic.selectedMarker(none));
+    }
+
+    @Test public void rowTapOrderClickCentreLeft() {
+        assertEquals(DialogLogic.TapMethod.OPTION_ROW_CLICK,
+                DialogLogic.tapMethod(1, true));
+        assertEquals(DialogLogic.TapMethod.ROW_GESTURE_CENTRE,
+                DialogLogic.tapMethod(2, true));
+        assertEquals(DialogLogic.TapMethod.ROW_GESTURE_LEFT,
+                DialogLogic.tapMethod(3, true));
+        assertEquals(DialogLogic.TapMethod.OPTION_ROW_CLICK,
+                DialogLogic.tapMethod(4, true));
+        // Radio mode order unchanged.
+        assertEquals(DialogLogic.TapMethod.RADIO_CLICK,
+                DialogLogic.tapMethod(1, false));
+    }
 }

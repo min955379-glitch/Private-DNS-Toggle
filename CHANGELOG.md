@@ -3,6 +3,37 @@
 All notable changes to Private DNS Toggle. Dates are the build/release dates
 recorded during development (all v1.x–v4.x work happened on 20 Dec 2026).
 
+## 5.4 — 20 Dec 2026
+
+- Fix Turn ON stuck on the real Samsung One UI dialog from Ibrahim's
+  v5.3 debug report: that dialog exposes **zero radio nodes**
+  (`radios=0`). The three options are clickable row containers with
+  view-ids `private_dns_mode_off_layout`,
+  `private_dns_mode_opportunistic_layout` and
+  `private_dns_mode_provider_layout`, whose text carries
+  "Selected"/"Not selected"; the hostname field stays disabled until
+  the provider row is selected.
+- Now generic (no brand/model code): option rows are detected by
+  mode-layout view-id suffixes, or by exactly-one option label per
+  clickable row in a dialog with an editable field + positive button;
+  distinct mode ids map the rows, otherwise on-screen order maps them
+  (Off, Automatic, Provider). Turn ON clicks only the provider row
+  (ACTION_CLICK → gesture at row centre → gesture at the left radio
+  area inside the row bounds, re-reading after each attempt) and
+  verifies the Selected marker and/or the hostname field enabling;
+  Turn OFF clicks only the Off row. The radio-node path is kept for
+  Settings apps that expose radios. Never taps the other rows.
+- Already-ON shortcut audited: it fires only when
+  `private_dns_mode=hostname` and the specifier equals the chosen
+  host; a retained specifier with mode off/opportunistic is not
+  already ON (unit-tested). Debug log now records the raw
+  mode/specifier at every start request and on verification.
+- Exact-dump fixture unit tests plus ids-only/unknown-labels,
+  labels-only/no-ids, marker parsing, row tap order, disabled-field
+  and post-tap selected/field-enabled cases. 44 unit tests pass.
+- PRIVACY.md already corrected (service never taps Install/Update);
+  no change needed this release.
+
 ## 5.3 — 20 Dec 2026
 
 - Structure-first Private DNS dialog handling. Root causes confirmed in

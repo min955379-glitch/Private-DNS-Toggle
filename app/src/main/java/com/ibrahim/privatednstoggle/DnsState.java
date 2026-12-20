@@ -18,8 +18,12 @@ public final class DnsState {
 
     public final Mode mode;
     public final String specifier; // trimmed, "" when absent
+    public final String rawMode;      // exactly as Settings.Global held it
+    public final String rawSpecifier;
 
     public DnsState(String rawMode, String rawSpecifier) {
+        this.rawMode = rawMode;
+        this.rawSpecifier = rawSpecifier;
         this.specifier = rawSpecifier == null ? "" : rawSpecifier.trim();
         if (rawMode == null || rawMode.trim().isEmpty()) {
             this.mode = Mode.AUTOMATIC; // platform default
@@ -46,6 +50,15 @@ public final class DnsState {
                     && specifier.equalsIgnoreCase(wantHost.trim());
         }
         return isOff();
+    }
+
+    /** For debug logs: raw private_dns_mode/specifier + interpretation.
+     *  The already-ON shortcut fires only when mode is exactly
+     *  "hostname" and the specifier equals the chosen host — a retained
+     *  specifier with mode "off"/"opportunistic" is NOT already ON. */
+    public String describe() {
+        return "mode=" + rawMode + " specifier=" + rawSpecifier
+                + " interpreted=" + mode + " isOn=" + isOn();
     }
 
     /** Verify-after-change check; same semantics as matchesTarget. */

@@ -175,7 +175,9 @@ public class DnsAccessibilityService extends AccessibilityService {
         }
         // Real-state shortcut / verify-after-change. Home only from here
         // (finish(true)) or not at all.
-        if (DnsController.readState(this).verify(wantOn, wantHost)) {
+        DnsState real = DnsController.readState(this);
+        if (real.verify(wantOn, wantHost)) {
+            DebugLog.add(this, "real state verified " + real.describe());
             finish(true, wantOn
                     ? getString(R.string.done_on, Prefs.profileName(this))
                     : getString(R.string.done_off));
@@ -276,6 +278,8 @@ public class DnsAccessibilityService extends AccessibilityService {
         int checked = dialog.checkedIndex();
         DebugLog.add(this, "dialog window=" + dialog.window
                 + " byStructure=" + dialog.byStructure
+                + " kind=" + dialog.optionKind
+                + " options=" + dialog.options.size()
                 + " radios=" + dialog.radios.size()
                 + " checkedIndex=" + checked
                 + " labels=" + dialog.labelCategories
@@ -287,7 +291,7 @@ public class DnsAccessibilityService extends AccessibilityService {
             DebugLog.add(this, "labels disagree with order; trusting order "
                     + "(Off, Automatic, Provider)");
         }
-        if (!dialog.hasThreeRadios()) {
+        if (!dialog.hasThreeOptions()) {
             // Named, bounded failure — never a silent retry loop, and
             // never fall through to tapping the dialog title.
             if (++dialogBadReads >= MAX_DIALOG_READS) {
@@ -296,7 +300,7 @@ public class DnsAccessibilityService extends AccessibilityService {
                         : R.string.stopped_could_not_select_off));
                 return;
             }
-            DebugLog.add(this, "dialog without 3 radios, re-read try="
+            DebugLog.add(this, "dialog without 3 options, re-read try="
                     + dialogBadReads);
             scheduleStep(800);
             return;
@@ -306,6 +310,7 @@ public class DnsAccessibilityService extends AccessibilityService {
         int targetIndex = dialog.targetIndex(wantOn);
         // Never silently leave a different option selected by our tap.
         if (optionAttempts > 0 && checked >= 0
+                && initialCheckedIndex >= 0
                 && checked != initialCheckedIndex
                 && checked != targetIndex) {
             DebugLog.add(this, "wrong option became checked index=" + checked
@@ -316,7 +321,19 @@ public class DnsAccessibilityService extends AccessibilityService {
         }
 
         // 1) Select ONLY the target option (3rd for ON, 1st for OFF).
-        if (!dialog.targetChecked(wantOn)) {
+        // Row mode with no readable Selected markers: after clicking
+        // the exact target row + both gestures, OFF proceeds to Save
+        // and real-state verification decides (ON is gated by the
+        // hostname field becoming enabled instead).
+        boolean selectionUnverifiable = dialog.rowMode()
+                && !dialog.selectionKnown() && optionAttempts >= 3
+                && !wantOn;
+        if (selectionUnverifiable) {
+            DebugLog.add(this, "row selection marker unreadable after "
+                    + optionAttempts + " attempts on target row; "
+                    + "proceeding to Save + real-state verify");
+        }
+        if (!dialog.targetChecked(wantOn) && !selectionUnverifiable) {
             if (!DialogLogic.shouldRetryOption(optionAttempts)) {
                 finish(false, getString(wantOn
                         ? R.string.stopped_could_not_select_provider
@@ -324,22 +341,25 @@ public class DnsAccessibilityService extends AccessibilityService {
                 return;
             }
             optionAttempts++;
-            DialogLogic.TapMethod method =
-                    DialogLogic.tapMethod(optionAttempts);
-            ANode radio = (ANode) dialog.targetRadio(wantOn);
+            DialogLogic.TapMethod method = DialogLogic.tapMethod(
+                    optionAttempts, dialog.rowMode());
+            ANode target = (ANode) dialog.targetOption(wantOn);
             DebugLog.add(this, "select target index=" + targetIndex
                     + " attempt=" + optionAttempts + " method=" + method
-                    + " radioBounds=" + radio.bounds()
-                    + " radioText=" + radio.text());
+                    + " kind=" + dialog.optionKind
+                    + " bounds=" + target.bounds()
+                    + " id=" + target.viewId()
+                    + " text=" + target.text());
             boolean acted = false;
             switch (method) {
                 case RADIO_CLICK:
-                    acted = radio.info.performAction(
+                case OPTION_ROW_CLICK:
+                    acted = target.info.performAction(
                             AccessibilityNodeInfo.ACTION_CLICK);
                     break;
                 case ROW_CLICK: {
                     DialogLogic.Node row =
-                            DialogLogic.clickableRowParent(radio);
+                            DialogLogic.clickableRowParent(target);
                     if (row != null) {
                         acted = ((ANode) row).info.performAction(
                                 AccessibilityNodeInfo.ACTION_CLICK);
@@ -347,7 +367,13 @@ public class DnsAccessibilityService extends AccessibilityService {
                     break;
                 }
                 case RADIO_GESTURE:
-                    gesture(radio.centerX(), radio.centerY());
+                case ROW_GESTURE_CENTRE:
+                    gesture(target.centerX(), target.centerY());
+                    acted = true;
+                    break;
+                case ROW_GESTURE_LEFT:
+                    gesture(DialogLogic.rowGestureLeftX(target),
+                            DialogLogic.rowGestureY(target));
                     acted = true;
                     break;
             }
