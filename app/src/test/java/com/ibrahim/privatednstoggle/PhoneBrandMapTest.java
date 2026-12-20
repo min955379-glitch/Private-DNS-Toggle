@@ -49,9 +49,18 @@ public class PhoneBrandMapTest {
         assertTrue("Infinix nav must include More connections and Multi-Device Connection",
                 inf.navLabels.contains("More connections")
                 && inf.navLabels.contains("Multi-Device Connection"));
+        assertTrue("Transsion nav must include Connection & sharing, Connections and Sharing, Connections, More connectivity",
+                inf.navLabels.contains("Connection & sharing")
+                && inf.navLabels.contains("Connections and Sharing")
+                && inf.navLabels.contains("Connections")
+                && inf.navLabels.contains("More connectivity"));
         assertFalse("Infinix intents must skip broken WIRELESS_SETTINGS stub",
                 inf.intents.contains("android.settings.WIRELESS_SETTINGS"));
         assertEquals("android.settings.SETTINGS", inf.intents.get(1));
+        assertTrue("Vivo nav must include Other network & connections",
+                map.match("vivo", "vivo").navLabels.contains("Other network & connections"));
+        assertTrue("Huawei/Honor skin must include HarmonyOS",
+                map.match("HUAWEI", "HUAWEI").skin.contains("HarmonyOS"));
         assertTrue("Xiaomi adbNote must mention Security settings",
                 map.match("Xiaomi", "Xiaomi").adbNote.toLowerCase().contains("security"));
     }

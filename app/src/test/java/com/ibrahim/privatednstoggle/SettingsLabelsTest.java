@@ -22,6 +22,9 @@ public class SettingsLabelsTest {
         assertTrue(SettingsLabels.matches("Confirm", SettingsLabels.Category.SAVE));
         assertTrue(SettingsLabels.matches("Wireless & networks", SettingsLabels.Category.NAV));
         assertTrue(SettingsLabels.matches("More connections", SettingsLabels.Category.NAV));
+        assertTrue(SettingsLabels.matches("Connections and Sharing", SettingsLabels.Category.NAV));
+        assertTrue(SettingsLabels.matches("Other network & connections", SettingsLabels.Category.NAV));
+        assertTrue(SettingsLabels.matches("Specified DNS", SettingsLabels.Category.PROVIDER));
     }
 
     @Test public void privateDnsRowRejectsProviderOption() {

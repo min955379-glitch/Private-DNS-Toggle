@@ -115,6 +115,7 @@ public class DnsAccessibilityService extends AccessibilityService {
     private int searchStage; // 0=not tried, 1=tapped trigger, 2=typed localized, 3=typed EN
     private String searchKeywordUsed = "";
     private boolean saveClicked;
+    private boolean backSaveTried;
     private boolean dumpedOnce;
     private boolean stoppedThisRun;
     private boolean openedRootSettings;
@@ -187,6 +188,7 @@ public class DnsAccessibilityService extends AccessibilityService {
             searchStage = 0;
             searchKeywordUsed = "";
             saveClicked = false;
+            backSaveTried = false;
             dumpedOnce = false;
             stoppedThisRun = false;
             openedRootSettings = false;
@@ -556,6 +558,22 @@ public class DnsAccessibilityService extends AccessibilityService {
             swipeScreen(0.65f, 0.35f);
             scheduleTick(220);
         } else {
+            if (!backSaveTried && d.save == null
+                    && "huawei_honor".equals(PhoneBrandStore.currentBrand(this).id)) {
+                backSaveTried = true;
+                saveClicked = true;
+                saveVerifyCount = 0;
+                DebugLog.add(this, "Huawei/Honor Back-to-save fallback");
+                lastActionAt = System.currentTimeMillis();
+                performGlobalAction(GLOBAL_ACTION_BACK);
+                if (DnsController.readState(this).matchesTarget(target, host)) {
+                    DebugLog.add(this, "verified real state matches target=" + target);
+                    finishRun(doneMessage(target), true);
+                    return;
+                }
+                scheduleTick(120);
+                return;
+            }
             DebugLog.add(this, "Save button not found after retries");
             stopFailed(R.string.auto_could_not_save);
         }
