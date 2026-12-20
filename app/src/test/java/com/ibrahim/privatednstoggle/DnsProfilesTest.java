@@ -2,26 +2,65 @@ package com.ibrahim.privatednstoggle;
 
 import static org.junit.Assert.*;
 import org.junit.Test;
+import java.io.File;
+import javax.xml.parsers.DocumentBuilderFactory;
+import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
 
 public class DnsProfilesTest {
     @Test public void defaultIsAdGuardDns() {
         assertEquals("dns.adguard-dns.com", DnsProfiles.host(0));
-        assertEquals("adguard_default", DnsProfiles.id(0));
+        assertEquals("ad_blocking", DnsProfiles.id(0));
         assertEquals(0, DnsProfiles.clamp(-5));
         assertEquals(0, DnsProfiles.clamp(999));
         assertEquals("custom", DnsProfiles.id(DnsProfiles.CUSTOM_INDEX));
     }
 
-    @Test public void allBuiltInHostsAreValidAndNoMullvadOrLegacyAdGuard() {
-        assertEquals(10, DnsProfiles.count());
+    @Test public void onlyRequestedCategoriesAndTheirHostsArePresent() {
+        assertArrayEquals(new String[] {
+                "dns.adguard-dns.com", "family.adguard-dns.com", "one.one.one.one",
+                "p2.freedns.controld.com", "dns.quad9.net"
+        }, DnsProfiles.HOSTS);
+        assertEquals(5, DnsProfiles.count());
         assertEquals(DnsProfiles.IDS.length, DnsProfiles.HOSTS.length);
         assertEquals(DnsProfiles.TEST_URLS.length, DnsProfiles.HOSTS.length);
         for (int i = 0; i < DnsProfiles.count(); i++) {
             String h = DnsProfiles.host(i);
             assertTrue("invalid host: " + h, DnsProfiles.isValidHostname(h));
             assertEquals(i, DnsProfiles.indexOfHost(h));
-            assertFalse("discontinued Mullvad must be absent", h.contains("mullvad"));
-            assertNotEquals("legacy deprecated host", "dns.adguard.com", h);
+        }
+    }
+
+    @Test public void oldSelectionsNeverTurnIntoUnrelatedNewProfiles() {
+        int[] expected = {0, 1, 0, 2, 0, 0, 0, 4, 0, 3};
+        for (int i = 0; i < expected.length; i++) {
+            assertEquals("legacy index " + i, expected[i], DnsProfiles.fromLegacyIndex(i));
+        }
+        assertEquals(0, DnsProfiles.fromLegacyIndex(-1));
+        assertEquals(0, DnsProfiles.fromLegacyIndex(999));
+    }
+
+    @Test public void dropdownNamesMatchHostOrderInBothLocales() throws Exception {
+        String[] expected = {"Ad Blocking", "Family / Adult Blocking", "Fast Web Loading",
+                "All Tracking Blocking", "Security / Malware Blocking"};
+        for (String locale : new String[]{"values", "values-ur"}) {
+            File file = new File("src/main/res/" + locale + "/strings.xml");
+            if (!file.exists()) file = new File("app/" + file.getPath());
+            NodeList arrays = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+                    .parse(file).getElementsByTagName("string-array");
+            NodeList items = null;
+            for (int i = 0; i < arrays.getLength(); i++) {
+                Element array = (Element) arrays.item(i);
+                if ("profile_names".equals(array.getAttribute("name"))) {
+                    items = array.getElementsByTagName("item");
+                    break;
+                }
+            }
+            assertNotNull(items);
+            assertEquals(DnsProfiles.count(), items.getLength());
+            for (int i = 0; i < expected.length; i++) {
+                assertEquals(expected[i], items.item(i).getTextContent());
+            }
         }
     }
 

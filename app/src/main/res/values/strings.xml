@@ -38,17 +38,14 @@
     <string name="custom_dns_err_ip">IP addresses like 1.1.1.1 do not work in Android Private DNS. Use a hostname like one.one.one.one.</string>
     <string name="custom_dns_err_invalid">That does not look like a valid hostname (example: dns.adguard-dns.com).</string>
 
+    <string name="other_dns_provider">Other provider</string>
+
     <string-array name="profile_names">
-        <item>AdGuard DNS — blocks ads &amp; trackers (default)</item>
-        <item>AdGuard Family — blocks ads &amp; adult sites</item>
-        <item>AdGuard Non-filtering — encrypted only</item>
-        <item>Cloudflare Fast — speed &amp; privacy</item>
-        <item>Cloudflare Security — blocks malware</item>
-        <item>Cloudflare Family — blocks malware &amp; adult</item>
-        <item>Google Public DNS — reliable, no blocking</item>
-        <item>Quad9 — blocks malware &amp; phishing</item>
-        <item>DNS4EU Child + NoAds — EU filter</item>
-        <item>Control D — blocks ads &amp; tracking</item>
+        <item>Ad Blocking</item>
+        <item>Family / Adult Blocking</item>
+        <item>Fast Web Loading</item>
+        <item>All Tracking Blocking</item>
+        <item>Security / Malware Blocking</item>
     </string-array>
 
     <string name="banner_updated">Updated to v%1$s. All settings were kept.</string>
@@ -109,7 +106,7 @@
     <string name="error_invalid_host">Selected DNS hostname is invalid.</string>
 
     <string name="manual_title">Finish in Settings (Manual mode)</string>
-    <string name="manual_steps_brand_on">Hostname copied to clipboard:\n%2$s\n\nPath on your phone:\n%1$s\n\n1. Tap Private DNS.\n2. Choose \"Private DNS provider hostname\" (or \"Designated / Specified Private DNS\").\n3. Paste %2$s and tap Save.</string>
+    <string name="manual_steps_brand_on">Hostname copied to clipboard.\n\nPath on your phone:\n%1$s\n\n1. Tap Private DNS.\n2. Choose \"Private DNS provider hostname\" (or \"Designated / Specified Private DNS\").\n3. Paste the copied hostname and tap Save.</string>
     <string name="manual_steps_brand_auto">Path on your phone:\n%1$s\n\n1. Tap Private DNS.\n2. Choose \"Automatic\".\n3. Tap Save.</string>
     <string name="manual_steps_brand_off">Path on your phone:\n%1$s\n\n1. Tap Private DNS.\n2. Choose \"Off\".\n3. Tap Save.</string>
     <string name="manual_open_settings">Open Settings</string>
@@ -123,7 +120,7 @@
 
     <string name="test_running">Testing DNS connection…</string>
     <string name="test_title">DNS test result</string>
-    <string name="test_body">Internet connected: %1$s\nPrivate DNS active: %2$s\nActive server: %3$s\nDomain lookup (example.com): %4$s (%5$d ms)\nPort 853 reachable (%6$s): %7$s\nVPN active: %8$s</string>
+    <string name="test_body">Internet connected: %1$s\nPrivate DNS active: %2$s\nActive provider: %3$s\nDomain lookup (example.com): %4$s (%5$d ms)\nPort 853 reachable for %6$s: %7$s\nVPN active: %8$s</string>
     <string name="test_yes">Yes</string>
     <string name="test_no">No</string>
     <string name="test_none">None</string>

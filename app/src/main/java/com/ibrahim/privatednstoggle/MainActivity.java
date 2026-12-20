@@ -4,23 +4,22 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
-import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
-import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
-import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.RadioButton;
-import android.widget.RadioGroup;
 import android.widget.ScrollView;
+import android.widget.Spinner;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -46,9 +45,7 @@ public class MainActivity extends Activity {
     private TextView directStatusView;
     private TextView accStatusView;
     private LinearLayout warningsBox;
-    private RadioGroup providerGroup;
-    private TextView customSummaryView;
-    private boolean updatingGroup;
+    private Spinner providerSpinner;
 
     private static volatile boolean foreground;
     public static boolean isForeground() { return foreground; }
@@ -221,72 +218,49 @@ public class MainActivity extends Activity {
         LinearLayout dnsCard = makeCard();
         dnsCard.addView(makeSectionTitle(getString(R.string.section_dns)));
 
-        providerGroup = new RadioGroup(this);
-        providerGroup.setOrientation(RadioGroup.VERTICAL);
         String[] names = getResources().getStringArray(R.array.profile_names);
-        ColorStateList tint = ColorStateList.valueOf(onBg);
-
-        for (int i = 0; i < DnsProfiles.count(); i++) {
-            final int idx = i;
-            RadioButton rb = new RadioButton(this);
-            rb.setId(View.generateViewId());
-            rb.setTag(idx);
-            String label = (i < names.length ? names[i] : DnsProfiles.id(i))
-                    + "\n" + DnsProfiles.host(i);
-            rb.setText(label);
-            rb.setTextColor(text);
-            rb.setTextSize(14);
-            rb.setMinHeight(dp(48));
-            rb.setPaddingRelative(dp(6), dp(8), dp(6), dp(8));
-            rb.setButtonTintList(tint);
-            providerGroup.addView(rb);
-        }
-
-        // Custom DNS row (NextDNS / private DoT hostname).
-        RadioButton customRb = new RadioButton(this);
-        customRb.setId(View.generateViewId());
-        customRb.setTag(DnsProfiles.CUSTOM_INDEX);
-        customRb.setText(getString(R.string.custom_dns_name));
-        customRb.setTextColor(text);
-        customRb.setTextSize(14);
-        customRb.setMinHeight(dp(48));
-        customRb.setPaddingRelative(dp(6), dp(8), dp(6), dp(4));
-        customRb.setButtonTintList(tint);
-        providerGroup.addView(customRb);
-
-        customSummaryView = new TextView(this);
-        customSummaryView.setTextColor(secondary);
-        customSummaryView.setTextSize(12);
-        customSummaryView.setPaddingRelative(dp(36), 0, dp(6), dp(6));
-        customSummaryView.setOnClickListener(v -> showCustomDnsDialog());
-        providerGroup.addView(customSummaryView);
-
-        providerGroup.setOnCheckedChangeListener((group, checkedId) -> {
-            if (updatingGroup) return;
-            View v = group.findViewById(checkedId);
-            if (v == null || !(v.getTag() instanceof Integer)) return;
-            int idx = (Integer) v.getTag();
-            if (idx == DnsProfiles.CUSTOM_INDEX) {
-                if (DnsProfiles.isValidHostname(Prefs.customHost(this))) {
-                    Prefs.setProfile(this, DnsProfiles.CUSTOM_INDEX);
-                    refresh();
-                } else {
-                    showCustomDnsDialog();
-                }
-            } else {
-                Prefs.setProfile(this, idx);
-                refresh();
+        providerSpinner = new Spinner(this, Spinner.MODE_DROPDOWN);
+        providerSpinner.setMinimumHeight(dp(ThemePalette.MIN_TOUCH_DP));
+        providerSpinner.setPopupBackgroundDrawable(new android.graphics.drawable.ColorDrawable(card));
+        ArrayAdapter<String> adapter = new ArrayAdapter<String>(this,
+                android.R.layout.simple_spinner_item, names) {
+            private View styled(View view) {
+                TextView label = (TextView) view;
+                label.setTextColor(text);
+                label.setTextSize(14);
+                label.setMinHeight(dp(ThemePalette.MIN_TOUCH_DP));
+                label.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+                label.setPaddingRelative(dp(12), dp(10), dp(32), dp(10));
+                return label;
             }
-        });
-        dnsCard.addView(providerGroup);
 
-        Button copyHostBtn = makeButton(getString(R.string.btn_copy_host), card, text, true);
-        copyHostBtn.setOnClickListener(v -> {
-            String host = Prefs.host(this);
-            copyText("dns_host", host);
-            toast(getString(R.string.host_copied, host));
+            @Override public View getView(int position, View convertView, ViewGroup parent) {
+                View row = styled(super.getView(position, convertView, parent));
+                row.setBackgroundColor(Color.TRANSPARENT);
+                return row;
+            }
+
+            @Override public View getDropDownView(int position, View convertView, ViewGroup parent) {
+                View row = styled(super.getDropDownView(position, convertView, parent));
+                row.setBackgroundColor(card);
+                return row;
+            }
+        };
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        providerSpinner.setAdapter(adapter);
+        providerSpinner.setSelection(Prefs.profile(this), false);
+        providerSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(AdapterView<?> parent, View view,
+                    int position, long id) {
+                if (position != Prefs.profile(MainActivity.this)) {
+                    Prefs.setProfile(MainActivity.this, position);
+                    refresh();
+                }
+            }
+            @Override public void onNothingSelected(AdapterView<?> parent) { }
         });
-        dnsCard.addView(copyHostBtn, marginTop(8));
+        dnsCard.addView(providerSpinner, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         content.addView(dnsCard, marginBottom(12));
 
         // --- Your phone card ---
@@ -421,12 +395,20 @@ public class MainActivity extends Activity {
 
     private void refresh() {
         DnsState state = DnsController.readState(this);
-        statusView.setText(DnsController.statusText(this, state));
+        if (state.isOn()) {
+            int active = DnsProfiles.indexOfHost(state.specifier);
+            statusView.setText(getString(R.string.status_on, active >= 0
+                    ? Prefs.profileName(this, active) : getString(R.string.other_dns_provider)));
+        } else if (state.mode == DnsState.Mode.UNKNOWN) {
+            statusView.setText(getString(R.string.status_unknown, "?"));
+        } else {
+            statusView.setText(DnsController.statusText(this, state));
+        }
         if (state.isOn()) statusView.setTextColor(okCol);
         else if (state.isAutomatic()) statusView.setTextColor(warnCol);
         else statusView.setTextColor(text);
 
-        activeHostView.setText(Prefs.profileName(this) + " (" + Prefs.host(this) + ")");
+        activeHostView.setText(Prefs.profileName(this));
 
         boolean direct = DnsController.hasDirectPermission(this);
         directStatusView.setText(direct
@@ -446,23 +428,10 @@ public class MainActivity extends Activity {
             accStatusView.setTextColor(secondary);
         }
 
-        // Sync selected radio button safely.
-        updatingGroup = true;
         int curProfile = Prefs.profile(this);
-        for (int i = 0; i < providerGroup.getChildCount(); i++) {
-            View child = providerGroup.getChildAt(i);
-            if (child instanceof RadioButton && child.getTag() instanceof Integer) {
-                if ((Integer) child.getTag() == curProfile) {
-                    providerGroup.check(child.getId());
-                    break;
-                }
-            }
+        if (providerSpinner.getSelectedItemPosition() != curProfile) {
+            providerSpinner.setSelection(curProfile, false);
         }
-        String custom = Prefs.customHost(this);
-        customSummaryView.setText(custom.isEmpty()
-                ? getString(R.string.custom_dns_hint_empty)
-                : custom);
-        updatingGroup = false;
 
         rebuildWarnings();
     }
@@ -515,57 +484,6 @@ public class MainActivity extends Activity {
             box.addView(dismiss, marginTop(8));
         }
         warningsBox.addView(box, marginBottom(10));
-    }
-
-    private void showCustomDnsDialog() {
-        final EditText input = new EditText(this);
-        input.setSingleLine(true);
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        input.setHint(R.string.custom_dns_placeholder);
-        input.setText(Prefs.customHost(this));
-        int pad = dp(16);
-        FrameLayout wrap = new FrameLayout(this);
-        wrap.setPadding(pad, dp(8), pad, 0);
-        wrap.addView(input);
-
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle(R.string.custom_dns_title)
-                .setMessage(R.string.custom_dns_body)
-                .setView(wrap)
-                .setPositiveButton(R.string.save, null)
-                .setNegativeButton(R.string.cancel, (d, w) -> refresh())
-                .create();
-        dialog.setOnShowListener(d -> {
-            Button saveBtn = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
-            saveBtn.setOnClickListener(v -> {
-                String raw = input.getText().toString();
-                DnsProfiles.HostError err = DnsProfiles.validateHostname(raw);
-                if (err != DnsProfiles.HostError.NONE) {
-                    input.setError(customErrorMessage(err));
-                    return;
-                }
-                String clean = DnsProfiles.normalizeHostname(raw);
-                Prefs.setCustomHost(this, clean);
-                toast(getString(R.string.custom_dns_saved, clean));
-                dialog.dismiss();
-                refresh();
-            });
-        });
-        dialog.show();
-    }
-
-    private String customErrorMessage(DnsProfiles.HostError err) {
-        switch (err) {
-            case EMPTY: return getString(R.string.custom_dns_err_empty);
-            case SCHEME: return getString(R.string.custom_dns_err_scheme);
-            case PATH_OR_PORT: return getString(R.string.custom_dns_err_port);
-            case SPACES: return getString(R.string.custom_dns_err_spaces);
-            case IP_ADDRESS:
-            case NUMERIC_TLD:
-                return getString(R.string.custom_dns_err_ip);
-            default:
-                return getString(R.string.custom_dns_err_invalid);
-        }
     }
 
     private void showSetupWizard(PhoneBrandMap.BrandProfile brand) {
@@ -621,6 +539,11 @@ public class MainActivity extends Activity {
                 .show();
     }
 
+    private String profileNameForHost(String host) {
+        int index = DnsProfiles.indexOfHost(host);
+        return index < 0 ? getString(R.string.other_dns_provider) : Prefs.profileName(this, index);
+    }
+
     private void runDnsTestDialog() {
         String host = Prefs.host(this);
         toast(getString(R.string.test_running));
@@ -634,10 +557,11 @@ public class MainActivity extends Activity {
                 String msg = getString(R.string.test_body,
                         res.connected ? yes : no,
                         res.activePrivateDns ? yes : no,
-                        res.activeServer.isEmpty() ? getString(R.string.test_none) : res.activeServer,
+                        res.activeServer.isEmpty() ? getString(R.string.test_none)
+                                : profileNameForHost(res.activeServer),
                         res.dnsResolved ? yes : no,
                         res.resolveMs,
-                        host,
+                        profileNameForHost(host),
                         res.port853Reachable ? yes : no,
                         res.vpnActive ? yes : no);
                 new AlertDialog.Builder(this)

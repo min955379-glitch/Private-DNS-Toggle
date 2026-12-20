@@ -122,7 +122,7 @@ public final class DnsAction {
         }
         String steps;
         if (target == DnsState.Target.ON) {
-            steps = c.getString(R.string.manual_steps_brand_on, path, host);
+            steps = c.getString(R.string.manual_steps_brand_on, path);
         } else if (target == DnsState.Target.AUTOMATIC) {
             steps = c.getString(R.string.manual_steps_brand_auto, path);
         } else {
