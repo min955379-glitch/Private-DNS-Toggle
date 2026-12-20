@@ -59,11 +59,16 @@ public final class DnsAction {
         }
 
         // Layer 1: Direct write (fastest, works on all brands once granted).
-        if (DnsController.hasDirectPermission(c)
-                && DnsController.setDirect(c, target, host)) {
+        boolean hasDirect = DnsController.hasDirectPermission(c);
+        if (hasDirect && DnsController.setDirect(c, target, host)) {
             toast(c, doneOrAlreadyText(c, target, false));
             DnsWidget.updateAll(c);
             return Result.DIRECT_DONE;
+        }
+        if (!hasDirect) {
+            DebugLog.add(c, "Layer 1 skipped: WRITE_SECURE_SETTINGS not granted");
+        } else {
+            DebugLog.add(c, "Layer 1 failed despite permission; falling back to Layer 2");
         }
 
         DebugLog.start(c, target + " host=" + host);

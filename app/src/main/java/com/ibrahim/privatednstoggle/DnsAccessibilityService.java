@@ -43,10 +43,15 @@ public class DnsAccessibilityService extends AccessibilityService {
             "com.miui.settings",
             "com.xiaomi.settings",
             "com.coloros.settings",
+            "com.coloros.wirelesssettings",
+            "com.oplus.settings",
+            "com.oplus.wirelesssettings",
+            "com.heytap.settings",
             "com.oppo.settings",
             "com.realme.settings",
             "com.oneplus.settings",
             "com.vivo.settings",
+            "com.bbk.settings",
             "com.iqoo.settings",
             "com.huawei.settings",
             "com.hihonor.settings",
@@ -63,9 +68,24 @@ public class DnsAccessibilityService extends AccessibilityService {
             "com.lenovo.settings",
             "com.zte.settings",
             "com.nubia.settings",
+            "com.meizu.settings",
+            "com.htc.settings",
+            "com.hmd.settings",
+            "com.sharp.settings",
             "com.google.android.settings",
             "com.android.settings.intelligence",
-            "com.google.android.settings.intelligence"));
+            "com.android.settings.search",
+            "com.google.android.settings.intelligence",
+            "com.samsung.android.settings.intelligence",
+            "com.miui.settings.intelligence",
+            "com.xiaomi.settings.intelligence",
+            "com.oplus.settings.intelligence",
+            "com.oppo.settings.intelligence",
+            "com.coloros.settings.intelligence",
+            "com.huawei.settings.intelligence",
+            "com.hihonor.settings.intelligence",
+            "com.vivo.settings.intelligence",
+            "com.transsion.settings.intelligence"));
 
     private static volatile DnsAccessibilityService instance;
     public static boolean isConnected() { return instance != null; }
@@ -92,7 +112,8 @@ public class DnsAccessibilityService extends AccessibilityService {
     private int navScrolls;
     private int optionAttempts;
     private int saveSearches;
-    private int searchStage; // 0=not tried, 1=tapped trigger, 2=typed query
+    private int searchStage; // 0=not tried, 1=tapped trigger, 2=typed localized, 3=typed EN
+    private String searchKeywordUsed = "";
     private boolean saveClicked;
     private boolean dumpedOnce;
     private boolean stoppedThisRun;
@@ -163,6 +184,7 @@ public class DnsAccessibilityService extends AccessibilityService {
             optionAttempts = 0;
             saveSearches = 0;
             searchStage = 0;
+            searchKeywordUsed = "";
             saveClicked = false;
             dumpedOnce = false;
             stoppedThisRun = false;
@@ -259,7 +281,7 @@ public class DnsAccessibilityService extends AccessibilityService {
 
         // Priority 3: "Private DNS" row visible on current screen.
         AccessibilityNodeInfo row = findPrivateDnsRow(rawRoots);
-        if (row != null) {
+        if (row != null && !DialogLogic.isInsideDialog(roots, wrap(row, null, 0), density())) {
             DebugLog.add(this, "clicking Private DNS row: " + labelOf(row));
             lastActionAt = System.currentTimeMillis();
             navRetryAfter = lastActionAt + 260;
@@ -268,22 +290,17 @@ public class DnsAccessibilityService extends AccessibilityService {
             return;
         }
 
-        // Priority 4: If Settings Search box is open (stage 1 -> type keyword).
+        // Priority 4: If Settings Search box is open (stage 1 -> localized keyword,
+        // stage 2 -> retry English "Private DNS" if phone Settings UI is English).
         if (searchStage == 1) {
             DialogLogic.Node searchField = DialogLogic.findSearchField(roots);
             if (searchField instanceof Wrap) {
                 PhoneBrandMap map = PhoneBrandStore.get(this);
                 String kw = map.preferredSearchKeyword(
                         Locale.getDefault().toLanguageTag());
-                DebugLog.add(this, "typing search keyword: " + kw);
-                Bundle b = new Bundle();
-                b.putCharSequence(
-                        AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, kw);
-                ((Wrap) searchField).info.performAction(
-                        AccessibilityNodeInfo.ACTION_FOCUS);
-                ((Wrap) searchField).info.performAction(
-                        AccessibilityNodeInfo.ACTION_SET_TEXT, b);
-                searchStage = 2;
+                typeSearchKeyword(((Wrap) searchField).info, kw);
+                searchKeywordUsed = kw;
+                searchStage = "Private DNS".equalsIgnoreCase(kw) ? 3 : 2;
                 lastActionAt = System.currentTimeMillis();
                 navRetryAfter = lastActionAt + 260;
                 scheduleTick(220);
@@ -304,6 +321,21 @@ public class DnsAccessibilityService extends AccessibilityService {
             navScrolls = 0;
             scheduleTick(180);
             return;
+        }
+
+        // Priority 5b: If a non-English Settings Search query yielded no hit,
+        // retry with English "Private DNS" (common on dual-language phones).
+        if (searchStage == 2 && !"Private DNS".equalsIgnoreCase(searchKeywordUsed)) {
+            DialogLogic.Node searchField = DialogLogic.findSearchField(roots);
+            if (searchField instanceof Wrap) {
+                typeSearchKeyword(((Wrap) searchField).info, "Private DNS");
+                searchKeywordUsed = "Private DNS";
+                searchStage = 3;
+                lastActionAt = System.currentTimeMillis();
+                navRetryAfter = lastActionAt + 260;
+                scheduleTick(220);
+                return;
+            }
         }
 
         // Priority 6: Try Settings Search fallback before endless scrolling.
@@ -346,30 +378,37 @@ public class DnsAccessibilityService extends AccessibilityService {
 
         // 1) Make sure the target option (Off / Automatic / Provider) is selected.
         if (!d.targetChecked(target)) {
-            if (System.currentTimeMillis() < optionRetryAfter) {
-                scheduleTick(60);
-                return;
-            }
-            if (!DialogLogic.shouldRetryOption(optionAttempts)) {
-                DebugLog.add(this, "option selection retries exhausted");
-                stopFailed(R.string.auto_could_not_select);
-                return;
-            }
-            optionAttempts++;
-            DialogLogic.Node opt = d.targetOption(target);
-            DialogLogic.TapMethod method =
-                    DialogLogic.tapMethod(optionAttempts, d.rowMode());
-            DebugLog.add(this, "option attempt #" + optionAttempts
-                    + " target=" + target + " method=" + method);
-            lastActionAt = System.currentTimeMillis();
-            optionRetryAfter = lastActionAt + 260;
-            if (opt instanceof Wrap) {
-                performOptionTap(((Wrap) opt).info, opt, method);
-                safeRefresh(((Wrap) opt).info);
-            }
-            if (!d.targetChecked(target)) {
-                scheduleTick(60);
-                return;
+            boolean markerlessRowDone = d.rowMode() && !d.selectionKnown()
+                    && target != DnsState.Target.ON
+                    && optionAttempts >= 1
+                    && d.save != null && d.save.enabled()
+                    && System.currentTimeMillis() >= optionRetryAfter;
+            if (!markerlessRowDone) {
+                if (System.currentTimeMillis() < optionRetryAfter) {
+                    scheduleTick(60);
+                    return;
+                }
+                if (!DialogLogic.shouldRetryOption(optionAttempts)) {
+                    DebugLog.add(this, "option selection retries exhausted");
+                    stopFailed(R.string.auto_could_not_select);
+                    return;
+                }
+                optionAttempts++;
+                DialogLogic.Node opt = d.targetOption(target);
+                DialogLogic.TapMethod method =
+                        DialogLogic.tapMethod(optionAttempts, d.rowMode());
+                DebugLog.add(this, "option attempt #" + optionAttempts
+                        + " target=" + target + " method=" + method);
+                lastActionAt = System.currentTimeMillis();
+                optionRetryAfter = lastActionAt + 260;
+                if (opt instanceof Wrap) {
+                    performOptionTap(((Wrap) opt).info, opt, method);
+                    safeRefresh(((Wrap) opt).info);
+                }
+                if (!d.targetChecked(target)) {
+                    scheduleTick(60);
+                    return;
+                }
             }
         }
 
@@ -661,9 +700,20 @@ public class DnsAccessibilityService extends AccessibilityService {
         return null;
     }
 
+    private void typeSearchKeyword(AccessibilityNodeInfo field, String kw) {
+        DebugLog.add(this, "typing search keyword: " + kw);
+        field.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
+        Bundle b = new Bundle();
+        b.putCharSequence(
+                AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, kw);
+        field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
+    }
+
     private AccessibilityNodeInfo walkPrivateDnsRow(AccessibilityNodeInfo n) {
         if (n == null) return null;
-        if (!n.isEditable() && SettingsLabels.isPrivateDnsRow(labelOf(n))) {
+        if (!n.isEditable()
+                && !SettingsLabels.isSearchViewId(n.getViewIdResourceName())
+                && SettingsLabels.isPrivateDnsRow(labelOf(n))) {
             return n;
         }
         for (int i = 0; i < n.getChildCount(); i++) {
@@ -689,6 +739,15 @@ public class DnsAccessibilityService extends AccessibilityService {
             AccessibilityNodeInfo hit = walkGeneralNav(r);
             if (hit != null) return hit;
         }
+        // Third pass: OEM rows that merge title + summary into contentDescription.
+        for (String want : brandLabels) {
+            String nw = SettingsLabels.normalize(want);
+            if (visitedNav.contains(nw)) continue;
+            for (AccessibilityNodeInfo r : roots) {
+                AccessibilityNodeInfo hit = walkNavWithSummary(r, nw);
+                if (hit != null) return hit;
+            }
+        }
         return null;
     }
 
@@ -700,6 +759,26 @@ public class DnsAccessibilityService extends AccessibilityService {
         }
         for (int i = 0; i < n.getChildCount(); i++) {
             AccessibilityNodeInfo hit = walkExactNav(n.getChild(i), normTarget);
+            if (hit != null) return hit;
+        }
+        return null;
+    }
+
+    private AccessibilityNodeInfo walkNavWithSummary(AccessibilityNodeInfo n, String normTarget) {
+        if (n == null) return null;
+        String raw = labelOf(n);
+        String lbl = SettingsLabels.normalize(raw);
+        if (!n.isEditable() && !visitedNav.contains(normTarget)
+                && !visitedNav.contains(lbl) && lbl.startsWith(normTarget)) {
+            String rest = lbl.substring(normTarget.length());
+            if (rest.startsWith(",") || rest.startsWith(":") || rest.startsWith(" -")
+                    || rest.startsWith(" ·") || rest.startsWith(" —")
+                    || (rest.startsWith(" ") && raw.contains("\n"))) {
+                return n;
+            }
+        }
+        for (int i = 0; i < n.getChildCount(); i++) {
+            AccessibilityNodeInfo hit = walkNavWithSummary(n.getChild(i), normTarget);
             if (hit != null) return hit;
         }
         return null;

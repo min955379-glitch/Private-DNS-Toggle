@@ -69,4 +69,87 @@ public class OemDialogLayoutsTest {
         assertEquals(Boolean.TRUE, DialogLogic.selectedMarker(sel));
         assertEquals(Boolean.FALSE, DialogLogic.selectedMarker(notSel));
     }
+
+    @Test public void xosHiddenEditTextAndPlainRowsMatchSafely() {
+        DialogLogicTest.Fake root = node(null, null, "android.widget.FrameLayout",
+                false, false, false, false, 0, 0, 720, 1600);
+        root.add(node("Private DNS", null, "android.widget.TextView",
+                false, false, false, false, 48, 220, 500, 290));
+        DialogLogicTest.Fake off = node(null, null, "android.widget.LinearLayout",
+                true, false, false, false, 48, 320, 672, 430);
+        off.add(node("Off", null, "android.widget.TextView",
+                false, false, false, false, 80, 340, 400, 410));
+        root.add(off);
+        DialogLogicTest.Fake auto = node(null, null, "android.widget.LinearLayout",
+                true, false, false, false, 48, 440, 672, 550);
+        auto.add(node("Automatic", null, "android.widget.TextView",
+                false, false, false, false, 80, 460, 400, 530));
+        root.add(auto);
+        DialogLogicTest.Fake prov = node(null, null, "android.widget.LinearLayout",
+                true, false, false, false, 48, 560, 672, 670);
+        prov.add(node("Private DNS provider hostname", null, "android.widget.TextView",
+                false, false, false, false, 80, 580, 620, 650));
+        root.add(prov);
+        // Clickable TextView Save button (common on XOS/MIUI/ColorOS sheets).
+        root.add(node("Save", null, "android.widget.TextView",
+                true, false, false, false, 480, 720, 650, 810));
+
+        DialogLogic.Dialog d = DialogLogic.detect(
+                Arrays.<DialogLogic.Node>asList(root), 2.0f);
+        assertNotNull("Dialog with hidden EditText and clickable TextView Save must match", d);
+        assertTrue(d.rowMode());
+        assertTrue(d.hasThreeOptions());
+        assertNotNull(d.save);
+        assertEquals("Save", d.save.text());
+        assertEquals(SettingsLabels.Category.OFF, d.labelCategories.get(0));
+        assertEquals(SettingsLabels.Category.AUTOMATIC, d.labelCategories.get(1));
+        assertEquals(SettingsLabels.Category.PROVIDER, d.labelCategories.get(2));
+    }
+
+    @Test public void fourCheckableWidgetsStillPickThreeDnsRadios() {
+        DialogLogicTest.Fake root = node(null, null, "android.widget.FrameLayout",
+                false, false, false, false, 0, 0, 1080, 1800);
+        root.add(node("Private DNS", null, "android.widget.TextView",
+                false, false, false, false, 60, 100, 800, 190));
+        root.add(node("Extra toggle", null, "android.widget.RadioButton",
+                true, true, false, false, 60, 220, 980, 320));
+        root.add(node("Off", null, "android.widget.RadioButton",
+                true, true, false, false, 60, 340, 980, 440));
+        root.add(node("Automatic", null, "android.widget.RadioButton",
+                true, true, true, false, 60, 460, 980, 560));
+        root.add(node("Private DNS provider hostname", null, "android.widget.RadioButton",
+                true, true, false, false, 60, 580, 980, 680));
+        root.add(node("Save", "android:id/button1", "android.widget.Button",
+                true, false, false, false, 700, 800, 980, 920));
+
+        DialogLogic.Dialog d = DialogLogic.detect(
+                Arrays.<DialogLogic.Node>asList(root), 2.5f);
+        assertNotNull(d);
+        assertTrue(d.hasThreeRadios());
+        assertEquals(1, d.checkedIndex());
+        assertEquals("Private DNS provider hostname", d.targetOption(DnsState.Target.ON).text());
+    }
+
+    @Test public void searchEditTextIsNotMistakenForDnsDialogOrBlocker() {
+        DialogLogicTest.Fake root = node(null, null, "android.widget.FrameLayout",
+                false, false, false, false, 0, 0, 1080, 1920);
+        root.add(node("Private DNS", "com.android.settings.intelligence:id/search_src_text",
+                "android.widget.EditText", true, false, false, true, 60, 80, 980, 180));
+        DialogLogicTest.Fake resultRow = node("Private DNS", null, "android.widget.TextView",
+                true, false, false, false, 60, 260, 980, 360);
+        root.add(resultRow);
+        assertFalse("Search box must not mark search results screen as a dialog",
+                DialogLogic.isInsideDialog(
+                        Arrays.<DialogLogic.Node>asList(root), resultRow, 2.5f));
+    }
+
+    @Test public void rowSelectedStateReadsChildRadioChecked() {
+        DialogLogicTest.Fake row = node(null, null, "android.widget.LinearLayout",
+                true, false, false, false, 0, 0, 800, 120);
+        row.add(node("Off", null, "android.widget.TextView",
+                false, false, false, false, 40, 20, 400, 100));
+        row.add(node(null, null, "android.widget.RadioButton",
+                false, true, true, false, 680, 20, 760, 100));
+        assertEquals(Boolean.TRUE, DialogLogic.rowSelectedState(row));
+    }
 }

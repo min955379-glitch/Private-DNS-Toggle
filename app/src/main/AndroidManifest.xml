@@ -8,10 +8,15 @@
         <package android:name="com.miui.settings" />
         <package android:name="com.xiaomi.settings" />
         <package android:name="com.coloros.settings" />
+        <package android:name="com.coloros.wirelesssettings" />
+        <package android:name="com.oplus.settings" />
+        <package android:name="com.oplus.wirelesssettings" />
+        <package android:name="com.heytap.settings" />
         <package android:name="com.oppo.settings" />
         <package android:name="com.realme.settings" />
         <package android:name="com.oneplus.settings" />
         <package android:name="com.vivo.settings" />
+        <package android:name="com.bbk.settings" />
         <package android:name="com.iqoo.settings" />
         <package android:name="com.huawei.settings" />
         <package android:name="com.hihonor.settings" />
@@ -20,10 +25,18 @@
         <package android:name="com.tecno.settings" />
         <package android:name="com.itel.settings" />
         <package android:name="com.motorola.settings" />
+        <package android:name="com.lge.settings" />
+        <package android:name="com.sony.settings" />
+        <package android:name="com.sonymobile.settings" />
+        <package android:name="com.asus.settings" />
         <package android:name="com.nothing.settings" />
         <package android:name="com.lenovo.settings" />
         <package android:name="com.zte.settings" />
         <package android:name="com.nubia.settings" />
+        <package android:name="com.meizu.settings" />
+        <package android:name="com.htc.settings" />
+        <package android:name="com.hmd.settings" />
+        <package android:name="com.sharp.settings" />
         <package android:name="com.google.android.settings" />
         <intent>
             <action android:name="android.settings.PRIVATE_DNS_SETTINGS" />

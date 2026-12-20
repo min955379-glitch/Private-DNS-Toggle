@@ -144,7 +144,7 @@ public final class DialogLogic {
             if (i < 0 || i >= options.size()) return false;
             Node n = options.get(i);
             if (optionKind == OptionKind.RADIO) return n.checked();
-            Boolean marker = selectedMarker(n);
+            Boolean marker = rowSelectedState(n);
             if (marker != null) return marker;
             if (i == 2 && editable != null && editable.enabled()
                     && checkedIndex() < 0) return true;
@@ -154,7 +154,7 @@ public final class DialogLogic {
         public boolean selectionKnown() {
             if (optionKind == OptionKind.RADIO) return hasThreeOptions();
             for (Node n : options) {
-                if (selectedMarker(n) != null) return true;
+                if (rowSelectedState(n) != null) return true;
             }
             return editable != null && editable.enabled();
         }
@@ -172,7 +172,7 @@ public final class DialogLogic {
                 Node n = options.get(i);
                 boolean sel = optionKind == OptionKind.RADIO
                         ? n.checked()
-                        : Boolean.TRUE.equals(selectedMarker(n));
+                        : Boolean.TRUE.equals(rowSelectedState(n));
                 if (sel) return i;
             }
             return -1;
@@ -207,7 +207,8 @@ public final class DialogLogic {
                 if (n.window() != w || !boundsVisible(n)) continue;
                 windowNodes.add(n);
                 if (isRadioLike(n)) radios.add(n);
-                if (n.editable() && (n.bottom() - n.top()) <= maxEditH
+                if (n.editable() && !SettingsLabels.isSearchViewId(n.viewId())
+                        && (n.bottom() - n.top()) <= maxEditH
                         && (editable == null
                             || editableScore(n) > editableScore(editable))) {
                     editable = n;
@@ -221,6 +222,12 @@ public final class DialogLogic {
             if (radios.size() == 3) {
                 return build(w, radios, editable, save, true);
             }
+            if (radios.size() > 3) {
+                List<Node> filtered = filterThreeDnsRadios(radios);
+                if (filtered.size() == 3) {
+                    return build(w, filtered, editable, save, true);
+                }
+            }
             List<Node> rows = optionRows(all, w, editable != null,
                     save != null, density);
             if (rows.size() == 3) {
@@ -231,6 +238,33 @@ public final class DialogLogic {
             }
         }
         return fallback;
+    }
+
+    /** When a full-screen OEM Private DNS page contains extra checkable widgets
+     *  besides the 3 DNS options, pick the unique OFF / AUTOMATIC / PROVIDER trio. */
+    private static List<Node> filterThreeDnsRadios(List<Node> radios) {
+        Node off = null, auto = null, prov = null;
+        for (Node r : radios) {
+            SettingsLabels.Category cat = labelCategoryOf(r);
+            if (cat == SettingsLabels.Category.OFF) {
+                if (off != null) return Collections.emptyList();
+                off = r;
+            } else if (cat == SettingsLabels.Category.AUTOMATIC) {
+                if (auto != null) return Collections.emptyList();
+                auto = r;
+            } else if (cat == SettingsLabels.Category.PROVIDER) {
+                if (prov != null) return Collections.emptyList();
+                prov = r;
+            }
+        }
+        if (off == null || auto == null || prov == null) {
+            return Collections.emptyList();
+        }
+        List<Node> out = new ArrayList<>(3);
+        out.add(off);
+        out.add(auto);
+        out.add(prov);
+        return out;
     }
 
     /** Safety check: ensures we never click Save on an unrelated Settings
@@ -253,11 +287,16 @@ public final class DialogLogic {
             }
             String norm = SettingsLabels.normalize(t);
             if (norm.contains("private dns") || norm.contains("dns provider")
-                    || norm.contains("dns hostname") || norm.contains("نجی dns")
-                    || norm.contains("پرائیویٹ dns") || norm.contains("私人 dns")
-                    || norm.contains("私人dns") || norm.contains("dns الخاص")
-                    || norm.contains("निजी dns") || norm.contains("özel dns")
-                    || norm.contains("частный dns") || norm.contains("dns pribadi")) {
+                    || norm.contains("dns hostname") || norm.contains("designated private dns")
+                    || norm.contains("specified private dns") || norm.contains("configure private dns")
+                    || norm.contains("نجی dns") || norm.contains("پرائیویٹ dns")
+                    || norm.contains("私人 dns") || norm.contains("私人dns")
+                    || norm.contains("dns الخاص") || norm.contains("निजी dns")
+                    || norm.contains("özel dns") || norm.contains("частный dns")
+                    || norm.contains("dns pribadi") || norm.contains("dns privado")
+                    || norm.contains("dns privé") || norm.contains("privates dns")
+                    || norm.contains("dns خصوصی") || norm.contains("প্রাইভেট dns")
+                    || norm.contains("プライベート dns") || norm.contains("프라이빗 dns")) {
                 return true;
             }
             if (SettingsLabels.matches(t, SettingsLabels.Category.PROVIDER)) {
@@ -374,6 +413,26 @@ public final class DialogLogic {
         return optionRows(all, window, hasEditable, hasSave, 1.0f);
     }
 
+    /** Selected state of a custom row container: checks the row's own text
+     *  marker first, then any descendant checkable indicator or marker. */
+    public static Boolean rowSelectedState(Node row) {
+        if (row == null) return null;
+        Boolean own = selectedMarker(row);
+        if (own != null) return own;
+        if (row.checkable()) return row.checked();
+        List<Node> sub = new ArrayList<>();
+        flatten(row, sub, new int[]{200});
+        Boolean sawMarkerFalse = null;
+        for (Node n : sub) {
+            if (n == row || n.editable()) continue;
+            if (n.checkable()) return n.checked();
+            Boolean m = selectedMarker(n);
+            if (Boolean.TRUE.equals(m)) return Boolean.TRUE;
+            if (Boolean.FALSE.equals(m)) sawMarkerFalse = Boolean.FALSE;
+        }
+        return sawMarkerFalse;
+    }
+
     public static List<Node> optionRows(List<Node> all, int window,
                                         boolean hasEditable, boolean hasSave,
                                         float density) {
@@ -381,46 +440,69 @@ public final class DialogLogic {
         int maxH = dp(340, density); // generous for large-font multi-line rows
         int minW = dp(120, density);
         List<Node> byId = new ArrayList<>();
-        List<Node> byLabel = new ArrayList<>();
+        List<Node> byLabelWithMarker = new ArrayList<>();
+        List<Node> byLabelPlain = new ArrayList<>();
         for (Node n : all) {
             if (n.window() != window || !boundsVisible(n)
                     || !n.clickable() || !n.enabled() || n.editable()
-                    || n.checkable() || isButtonLike(n)
+                    || isRadioLike(n) || isButtonLike(n)
                     || isPositiveButtonId(n) || isNegativeButtonId(n)) {
                 continue;
             }
             int h = n.bottom() - n.top(), wdt = n.right() - n.left();
             if (h < minH || h > maxH || wdt < minW) continue;
-            if (modeLayoutCategory(n) != null) { byId.add(n); continue; }
-            if (hasEditable && hasSave
-                    && rowLabelCategory(n) != null
-                    && selectedMarker(n) != null) {
-                byLabel.add(n);
+            if (!n.checkable() && modeLayoutCategory(n) != null) {
+                byId.add(n);
+                continue;
+            }
+            SettingsLabels.Category lblCat = rowLabelCategory(n);
+            if (lblCat == null) continue;
+            if (hasEditable && hasSave && rowSelectedState(n) != null && !n.checkable()) {
+                byLabelWithMarker.add(n);
+            }
+            // Fallback for OEMs (e.g. XOS/HiOS/ColorOS/MIUI/EMUI) that hide the
+            // hostname EditText when Off/Auto is selected or omit text markers.
+            if (hasSave) {
+                byLabelPlain.add(n);
             }
         }
         List<Node> rows = dedupeRows(byId);
         if (rows.size() != 3) {
-            List<Node> labelled = dedupeRows(byLabel);
+            List<Node> labelled = dedupeRows(byLabelWithMarker);
             if (labelled.size() == 3 && distinctCategories(labelled, true)) {
                 rows = labelled;
-            } else if (rows.size() != 3) {
-                return new ArrayList<>();
+            } else {
+                List<Node> plain = dedupeRows(byLabelPlain);
+                if (plain.size() == 3 && distinctCategories(plain, true)) {
+                    rows = plain;
+                } else if (rows.size() != 3) {
+                    return new ArrayList<>();
+                }
             }
         }
         Collections.sort(rows, BY_POSITION);
         if (distinctCategories(rows, false)) {
-            List<Node> mapped = new ArrayList<>();
-            for (SettingsLabels.Category c : new SettingsLabels.Category[]{
-                    SettingsLabels.Category.OFF,
-                    SettingsLabels.Category.AUTOMATIC,
-                    SettingsLabels.Category.PROVIDER}) {
-                for (Node r : rows) {
-                    if (modeLayoutCategory(r) == c) mapped.add(r);
-                }
-            }
-            if (mapped.size() == 3) return mapped;
+            return orderByCategory(rows, false);
+        }
+        if (distinctCategories(rows, true)) {
+            return orderByCategory(rows, true);
         }
         return rows;
+    }
+
+    private static List<Node> orderByCategory(List<Node> rows, boolean byLabel) {
+        List<Node> mapped = new ArrayList<>();
+        for (SettingsLabels.Category c : new SettingsLabels.Category[]{
+                SettingsLabels.Category.OFF,
+                SettingsLabels.Category.AUTOMATIC,
+                SettingsLabels.Category.PROVIDER}) {
+            for (Node r : rows) {
+                SettingsLabels.Category cat = byLabel
+                        ? rowLabelCategory(r) : modeLayoutCategory(r);
+                if (cat == c) mapped.add(r);
+            }
+        }
+        return mapped.size() == 3 ? mapped : rows;
     }
 
     private static boolean distinctCategories(List<Node> rows, boolean byLabel) {
@@ -466,6 +548,15 @@ public final class DialogLogic {
     }
 
     public static SettingsLabels.Category rowLabelCategory(Node row) {
+        if (row == null) return null;
+        if (!row.editable()) {
+            for (SettingsLabels.Category c : new SettingsLabels.Category[]{
+                    SettingsLabels.Category.OFF,
+                    SettingsLabels.Category.AUTOMATIC,
+                    SettingsLabels.Category.PROVIDER}) {
+                if (SettingsLabels.matches(row.text(), c)) return c;
+            }
+        }
         List<Node> sub = new ArrayList<>();
         flatten(row, sub, new int[]{400});
         SettingsLabels.Category found = null;
@@ -568,7 +659,7 @@ public final class DialogLogic {
     }
 
     public static Node findSave(List<Node> all, int window, float density) {
-        Node byId = null, byLabel = null, rightmost = null;
+        Node byId = null, byLabel = null, byClickableText = null, rightmost = null;
         List<Node> buttons = new ArrayList<>();
         int alignTol = dp(40, density);
         for (Node n : all) {
@@ -586,6 +677,14 @@ public final class DialogLogic {
                 if (byLabel == null || (n.visibleToUser() && !byLabel.visibleToUser())) byLabel = n;
                 continue;
             }
+            if (!button && n.clickable()
+                    && SettingsLabels.matches(n.text(), SettingsLabels.Category.SAVE)) {
+                if (byClickableText == null
+                        || (n.visibleToUser() && !byClickableText.visibleToUser())) {
+                    byClickableText = n;
+                }
+                continue;
+            }
             if (button && !SettingsLabels.matches(n.text(), SettingsLabels.Category.OFF)) {
                 if (rightmost == null
                         || n.bottom() > rightmost.bottom()
@@ -597,6 +696,7 @@ public final class DialogLogic {
         }
         if (byId != null) return byId;
         if (byLabel != null) return byLabel;
+        if (byClickableText != null) return byClickableText;
         if (rightmost != null) {
             for (Node b : buttons) {
                 if (b != rightmost && b.right() <= rightmost.left() + dp(8, density)
@@ -645,7 +745,9 @@ public final class DialogLogic {
         if (detect(roots, density) != null) return true;
         for (Node n : flatten(roots)) {
             if (n.window() != candidate.window() || !boundsVisible(n)) continue;
-            if (isRadioLike(n) || n.editable() || isPositiveButtonId(n)
+            if (isRadioLike(n)
+                    || (n.editable() && !SettingsLabels.isSearchViewId(n.viewId()))
+                    || isPositiveButtonId(n)
                     || modeLayoutCategory(n) != null) {
                 return true;
             }

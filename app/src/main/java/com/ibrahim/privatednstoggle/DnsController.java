@@ -1,5 +1,6 @@
 package com.ibrahim.privatednstoggle;
 
+import android.accessibilityservice.AccessibilityServiceInfo;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -12,10 +13,12 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.UserManager;
 import android.provider.Settings;
+import android.view.accessibility.AccessibilityManager;
 
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.util.List;
 
 /** Real Private DNS state (Settings.Global), Layer 1 direct WRITE_SECURE_SETTINGS
  *  writes, environment checks (Android version, VPN, work-profile lock), DNS
@@ -77,40 +80,81 @@ public final class DnsController {
             if (target == DnsState.Target.ON) {
                 // Specifier first, then mode, so Android never sees hostname mode empty.
                 if (!Settings.Global.putString(c.getContentResolver(),
-                        DnsState.KEY_SPECIFIER, cleanHost)) return false;
+                        DnsState.KEY_SPECIFIER, cleanHost)) {
+                    DebugLog.add(c, "Layer 1 putString specifier returned false");
+                    return false;
+                }
                 if (!Settings.Global.putString(c.getContentResolver(),
-                        DnsState.KEY_MODE, DnsState.VALUE_HOSTNAME)) return false;
+                        DnsState.KEY_MODE, DnsState.VALUE_HOSTNAME)) {
+                    DebugLog.add(c, "Layer 1 putString mode=hostname returned false");
+                    return false;
+                }
             } else if (target == DnsState.Target.AUTOMATIC) {
                 if (!Settings.Global.putString(c.getContentResolver(),
-                        DnsState.KEY_MODE, DnsState.VALUE_AUTOMATIC)) return false;
+                        DnsState.KEY_MODE, DnsState.VALUE_AUTOMATIC)) {
+                    DebugLog.add(c, "Layer 1 putString mode=opportunistic returned false");
+                    return false;
+                }
             } else {
                 if (!Settings.Global.putString(c.getContentResolver(),
-                        DnsState.KEY_MODE, DnsState.VALUE_OFF)) return false;
+                        DnsState.KEY_MODE, DnsState.VALUE_OFF)) {
+                    DebugLog.add(c, "Layer 1 putString mode=off returned false");
+                    return false;
+                }
             }
-        } catch (SecurityException e) {
+        } catch (RuntimeException e) {
+            DebugLog.add(c, "Layer 1 exception: " + e.getClass().getSimpleName());
             return false;
         }
-        return readState(c).verify(target, cleanHost);
+        DnsState after = readState(c);
+        boolean ok = after.verify(target, cleanHost);
+        if (!ok) {
+            DebugLog.add(c, "Layer 1 verify mismatch: " + after.describe());
+        }
+        return ok;
     }
 
     public static boolean setDirect(Context c, boolean on, String host) {
         return setDirect(c, on ? DnsState.Target.ON : DnsState.Target.OFF, host);
     }
 
-    /** Exact package match against ENABLED_ACCESSIBILITY_SERVICES (colon-separated). */
+    /** Robust check across Android 9-16 and OEM skins: checks live service
+     *  binding, ENABLED_ACCESSIBILITY_SERVICES (full or short component), and
+     *  AccessibilityManager enabled list as fallback. */
     public static boolean isAccessibilityOn(Context c) {
+        if (DnsAccessibilityService.isConnected()) return true;
+        String pkg = c.getPackageName();
         try {
             String raw = Settings.Secure.getString(c.getContentResolver(),
                     Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-            if (raw == null || raw.isEmpty()) return false;
-            String prefix = c.getPackageName() + "/";
-            for (String entry : raw.split(":")) {
-                if (entry.trim().startsWith(prefix)) return true;
+            if (raw != null && !raw.isEmpty()) {
+                String prefix = pkg + "/";
+                for (String entry : raw.split(":")) {
+                    String trimmed = entry.trim();
+                    if (trimmed.startsWith(prefix)) return true;
+                    ComponentName cn = ComponentName.unflattenFromString(trimmed);
+                    if (cn != null && pkg.equals(cn.getPackageName())) return true;
+                }
             }
-            return false;
-        } catch (Exception e) {
-            return false;
-        }
+        } catch (Exception ignored) {}
+        try {
+            AccessibilityManager am = (AccessibilityManager)
+                    c.getSystemService(Context.ACCESSIBILITY_SERVICE);
+            if (am != null) {
+                List<AccessibilityServiceInfo> list = am.getEnabledAccessibilityServiceList(
+                        AccessibilityServiceInfo.FEEDBACK_ALL_MASK);
+                if (list != null) {
+                    for (AccessibilityServiceInfo info : list) {
+                        if (info != null && info.getResolveInfo() != null
+                                && info.getResolveInfo().serviceInfo != null
+                                && pkg.equals(info.getResolveInfo().serviceInfo.packageName)) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        return false;
     }
 
     public static boolean isAccessibilityRunning() {
@@ -238,7 +282,9 @@ public final class DnsController {
             Intent j = new Intent();
             j.setComponent(new ComponentName(
                     "com.android.settings", "com.android.settings.Settings"));
-            j.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            j.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                    | Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    | Intent.FLAG_ACTIVITY_CLEAR_TASK);
             c.startActivity(j);
             return true;
         } catch (Exception e) {
@@ -249,13 +295,22 @@ public final class DnsController {
     private static boolean tryStartAction(Context c, PackageManager pm, String action) {
         if (action == null || action.trim().isEmpty()) return false;
         Intent i = new Intent(action);
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        if (i.resolveActivity(pm) != null) {
-            try {
+        int flags = Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP;
+        // Reset stray sub-pages (e.g. Accessibility / App info) when falling back
+        // to the Settings root so Layer 2 always starts on the main Settings list.
+        if (Settings.ACTION_SETTINGS.equals(action)) {
+            flags |= Intent.FLAG_ACTIVITY_CLEAR_TASK;
+        }
+        i.addFlags(flags);
+        try {
+            if (i.resolveActivity(pm) != null
+                    || Settings.ACTION_SETTINGS.equals(action)
+                    || Settings.ACTION_WIRELESS_SETTINGS.equals(action)
+                    || ACTION_PRIVATE_DNS_SETTINGS.equals(action)) {
                 c.startActivity(i);
                 return true;
-            } catch (Exception ignored) {}
-        }
+            }
+        } catch (Exception ignored) {}
         return false;
     }
 
