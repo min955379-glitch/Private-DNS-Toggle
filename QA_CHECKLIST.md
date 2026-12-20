@@ -143,3 +143,17 @@ Pro+; add NOTE 50 and any newly claimed brand before claiming support):
       replaced and read back.
 - [ ] v5.2: failure leaves dialog open with step-specific stopped message;
       Copy debug report shows target/radio bounds and tap method per attempt.
+
+- [ ] v5.3: Samsung One UI, Automatic selected: Turn ON selects only the
+      3rd provider option, field enables, hostname verified, Save, dialog
+      closes, real state verified, then Home. Repeat from app and widget,
+      direct and accessibility modes; Turn OFF selects only Off.
+- [ ] v5.3: unknown/other-language Settings labels still work by radio
+      order; dialog title is never tapped in a loop.
+- [ ] v5.3: forced failure (e.g. wrong hostname that Settings rejects)
+      stops with a named step, dialog left open, no 90-second silent wait.
+- [ ] v5.3: Copy debug report shows step log plus structure dump with
+      bounds and window; copied only on press, never sent.
+- [ ] v5.3: accessibility setting ON but service not running shows
+      turn OFF/ON message; BUSY shows "A change is already running" and
+      Reset stuck toggle allows retry.

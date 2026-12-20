@@ -3,6 +3,43 @@
 All notable changes to Private DNS Toggle. Dates are the build/release dates
 recorded during development (all v1.x–v4.x work happened on 20 Dec 2026).
 
+## 5.3 — 20 Dec 2026
+
+- Structure-first Private DNS dialog handling. Root causes confirmed in
+  v5.2: when the options were not label-matched, `step()` fell through to
+  `findPrivateDnsRow()`, which matched the dialog's own "Private DNS"
+  title and tapped it repeatedly; `visible()` required
+  `isVisibleToUser()`, which some Settings dialogs report false for
+  on-screen nodes; checked-state/radio association still used label
+  row-band distance, wrong for multi-line rows; and several paths
+  retried silently under a 90-second watchdog.
+- Now (`DialogLogic`, pure Java behind a node interface): dialog detected
+  by structure (3 radio-like nodes in one Settings window, or editable
+  field + positive button); options mapped by on-screen order
+  (Off, Automatic, Provider hostname), labels/view-IDs in all supported
+  languages only confirm, order wins on disagreement and it is logged;
+  bounds-only visibility (`visibleToUser` is a tie-breaker only); checked
+  state from the real radio node. Turn ON selects only the 3rd option
+  (radio click → row-parent click → gesture at radio centre, re-reading
+  after every attempt), waits for the hostname field to enable, skips
+  retyping a correct hostname, SET_TEXT with clipboard-paste fallback
+  and read-back (hint ignored), Save by label / `android:id/button1` /
+  right-most dialog button, dialog-closed + real
+  `private_dns_mode`/`private_dns_specifier` verified, only then Home.
+  Turn OFF selects only the 1st option. No silent failures and no
+  90-second wait: bounded retries, then a named stopped step with the
+  dialog left open. "Already ON/OFF" shortcut, one-run guard with
+  "A change is already running" + reset, and the real accessibility
+  connected flag kept. Copy debug report now includes bounds and window
+  in the structure dump, local/copy only.
+- Fake-node-tree unit tests (`DialogLogicTest`): labelled and
+  unknown-label 3-radio dialogs, label/order disagreement, radio far
+  from label, dialog title never tapped, bounds-only visibility,
+  disabled field, keyboard covering Save, failed-tap retry order,
+  editable+button detection, Save selection. 37 unit tests pass.
+- PRIVACY.md accessibility paragraph corrected: the service never taps
+  Install/Update; the user presses Install themselves.
+
 ## 5.2 — 20 Dec 2026
 
 - Fix Turn ON stuck with "Automatic (recommended)" selected and the hostname

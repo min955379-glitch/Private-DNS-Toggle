@@ -1,7 +1,7 @@
 {
-  "versionCode": 42,
-  "versionName": "5.2",
+  "versionCode": 43,
+  "versionName": "5.3",
   "apkUrl": "https://raw.githubusercontent.com/min955379-glitch/Private-DNS-Toggle/main/PrivateDnsToggle.apk.b64",
-  "sha256": "23dd4c7a078881edf84e19c0572bcc05750d12bf621b8af10fed7d394e30cbc8",
-  "changelog": "Private DNS Toggle 5.2\n- Fix Turn ON stuck on Automatic: selects only provider hostname option\n- Verified radio/hostname/Save before Home, step-specific stopped reasons\n- Copy debug report kept"
+  "sha256": "34e9ca71881582b1d1d9d26f270416908742a9b22522bb7e11bf3530472373ea",
+  "changelog": "Private DNS Toggle 5.3\n- Structure-first dialog detection: 3 radios by order (Off, Automatic, Provider), labels only confirm\n- Fix dialog-title tap loop, bounds-only visibility, real radio checked state\n- No silent failures: bounded retries, named stopped step, dialog left open\n- Copy debug report includes bounds and window"
 }

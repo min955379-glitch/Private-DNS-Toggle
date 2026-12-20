@@ -102,7 +102,7 @@
     <string name="update_installer_failed">Could not open the installer.</string>
     <string name="accessibility_not_running">Accessibility is not running. Turn it OFF and ON once in Settings → Accessibility → Installed apps → Private DNS Toggle.</string>
     <string name="accessibility_running">Accessibility: ON — running and ready</string>
-    <string name="busy_retry">A toggle is already running. Wait a few seconds, or use Reset stuck toggle in the app, then retry.</string>
+    <string name="busy_retry">A change is already running. Wait a few seconds, or use Reset stuck toggle in the app, then retry.</string>
     <string name="stuck_cleared">Stuck toggle cleared. You can retry now.</string>
     <string name="reset_stuck">Reset stuck toggle</string>
     <string name="copy_debug">Copy debug report</string>
@@ -112,6 +112,13 @@
     <string name="stopped_could_not_type">Stopped: could not type the hostname</string>
     <string name="stopped_save_not_found">Stopped: Save not found</string>
     <string name="stopped_option_not_selected">Stopped: option could not be selected</string>
+    <string name="stopped_could_not_select_provider">Stopped: could not select the provider option. The dialog is left open for you.</string>
+    <string name="stopped_could_not_select_off">Stopped: could not select the Off option. The dialog is left open for you.</string>
+    <string name="stopped_no_hostname_field">Stopped: could not find the hostname field. The dialog is left open for you.</string>
+    <string name="stopped_no_settings_screen">Stopped: could not find the Settings screen. Please open Private DNS in Settings manually.</string>
+    <string name="stopped_could_not_open_dialog">Stopped: could not open the Private DNS dialog. Please tap Private DNS manually.</string>
+    <string name="stopped_too_many_steps">Stopped: automation took too many steps, so it stopped instead of looping. Please finish manually in Settings.</string>
+    <string name="stopped_unexpected">Stopped: something unexpected happened, so automation stopped. Please finish manually in Settings, or copy the debug report in the app.</string>
     <string name="stopped_ambiguous_option">Stopped: could not tell which radio belongs to the hostname option, so nothing was tapped. Please select it manually.</string>
     <string name="stopped_field_disabled">Stopped: hostname field stayed disabled. Please select “Private DNS provider hostname” manually.</string>
     <string name="stopped_save_not_closed">Stopped: Save was tapped but the dialog did not close. Please tap Save manually.</string>

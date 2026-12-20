@@ -1,6 +1,6 @@
 # Privacy Policy — Private DNS Toggle
 
-_Last updated: 20 December 2026 (v5.0)_
+_Last updated: 20 December 2026 (v5.3)_
 
 Short version: **this app collects nothing.** No account, no ads, no
 analytics, no tracking, no data sent to the developer.
@@ -29,11 +29,16 @@ app (`allowBackup=false`).
 ## Accessibility service
 
 If you enable it, the accessibility service exists for one job: after **you**
-tap Turn ON/OFF, it taps the Private DNS options in Android Settings and
-The app never taps Install/Update; the user presses Install themselves.
-the system installer). It does not read your messages, passwords, or other
-apps' content for any other purpose, and it sends nothing anywhere. You can
-disable it at any time in Settings → Accessibility, and the direct (ADB)
+tap Turn ON/OFF, it taps the Private DNS options inside the Settings app
+for you. It works only inside Settings. The app never taps Install or
+Update in the system installer; when an update is downloaded, you press
+Install yourself. The service does not read your messages, passwords, or
+other apps' content, and it sends nothing anywhere. The in-app
+**Copy debug report** button copies the last run's step log and the last
+Settings screen structure (text, view ID, class, checkable/checked,
+editable, clickable, bounds, window) to your clipboard only when you
+press it; it is never sent anywhere by the app. You can disable the
+service at any time in Settings → Accessibility, and the direct (ADB)
 method works without it.
 
 ## Direct method (ADB grant)
