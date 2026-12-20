@@ -1,4 +1,4 @@
-name: Signed Release
+name: .github/workflows/release.yml
 
 on:
   push:
