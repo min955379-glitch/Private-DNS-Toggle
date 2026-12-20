@@ -117,6 +117,7 @@ public class DnsAccessibilityService extends AccessibilityService {
     private boolean saveClicked;
     private boolean dumpedOnce;
     private boolean stoppedThisRun;
+    private boolean openedRootSettings;
     private long runStartedAt;
     private final Set<String> visitedNav = new HashSet<>();
     private HostWriteLogic.StepSession writeSession;
@@ -188,6 +189,7 @@ public class DnsAccessibilityService extends AccessibilityService {
             saveClicked = false;
             dumpedOnce = false;
             stoppedThisRun = false;
+            openedRootSettings = false;
             visitedNav.clear();
             writeSession = null;
             writeTickScheduledAt = 0;
