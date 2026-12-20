@@ -53,4 +53,17 @@ public class UpdateLogicTest {
         assertTrue(UpdateLogic.verifySha256(data, hex));
         assertFalse(UpdateLogic.verifySha256(data, VALID_SHA));
     }
+
+    @Test public void autoInstallAndCooldownDecisions() {
+        assertTrue(UpdateLogic.shouldAutoInstall(true, true, true));
+        assertFalse(UpdateLogic.shouldAutoInstall(false, true, true));
+        assertFalse(UpdateLogic.shouldAutoInstall(true, false, true));
+        assertFalse(UpdateLogic.shouldAutoInstall(true, true, false));
+
+        long hour = 60L * 60L * 1000L;
+        assertTrue(UpdateLogic.isAutoCheckDue(0L, 10_000L, hour));
+        assertTrue(UpdateLogic.isAutoCheckDue(50_000L, 10_000L, hour));
+        assertFalse(UpdateLogic.isAutoCheckDue(10_000L, 10_000L + hour - 1, hour));
+        assertTrue(UpdateLogic.isAutoCheckDue(10_000L, 10_000L + hour, hour));
+    }
 }

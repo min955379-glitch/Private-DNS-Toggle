@@ -46,6 +46,8 @@ public class AccessibilitySyncTest {
         assertTrue(manifest.contains("com.tecno.settings"));
         assertTrue(manifest.contains("com.itel.settings"));
         assertTrue(manifest.contains("UpdateInstallReceiver"));
+        assertTrue(manifest.contains("UpdateJobService"));
+        assertTrue(manifest.contains("android.permission.BIND_JOB_SERVICE"));
         assertTrue(manifest.contains("PackageReplacedReceiver"));
         assertTrue(manifest.contains("android:supportsRtl=\"true\""));
     }

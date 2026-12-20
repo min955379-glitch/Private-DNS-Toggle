@@ -9,8 +9,8 @@ import android.os.Build;
 import java.io.File;
 
 /** Fires after the app replaces itself during an update. Records the new
- *  version so MainActivity shows a friendly "Updated to vX.Y.Z" banner and
- *  cleans up cached update APK files. */
+ *  version so MainActivity shows a friendly "Updated to vX.Y.Z" banner,
+ *  cleans cached APKs, and keeps the periodic auto-update job scheduled. */
 public class PackageReplacedReceiver extends BroadcastReceiver {
     @Override
     @SuppressWarnings("deprecation")
@@ -37,9 +37,11 @@ public class PackageReplacedReceiver extends BroadcastReceiver {
         Prefs.get(context).edit()
                 .putString(Prefs.KEY_JUST_UPDATED_NAME, vName)
                 .putInt(Prefs.KEY_LAST_VERSION_CODE, vCode)
+                .putLong(Prefs.KEY_LAST_CHECK_AT, System.currentTimeMillis())
                 .remove(Prefs.KEY_PENDING_INSTALL_NAME)
                 .remove(Prefs.KEY_PENDING_INSTALL_SHA)
                 .remove(Prefs.KEY_PENDING_INSTALL_CODE)
+                .remove(Prefs.KEY_PENDING_USER_CONFIRM)
                 .remove(Prefs.KEY_UPDATE_ERROR)
                 .apply();
 
@@ -49,5 +51,8 @@ public class PackageReplacedReceiver extends BroadcastReceiver {
         File part = new File(dir, UpdateFileProvider.APK_NAME + ".part");
         if (apk.exists()) apk.delete();
         if (part.exists()) part.delete();
+
+        // Ensure future releases continue auto-updating after every update.
+        UpdateJobService.syncSchedule(context);
     }
 }

@@ -4,8 +4,8 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 /** Saved app preferences: selected profile, custom DNS, theme, automation handoff,
- *  and pending self-update metadata. Debug logs live in a separate file so large
- *  screen dumps never slow down normal preference reads. */
+ *  and self-update state (incl. auto-update toggle). Debug logs live in a
+ *  separate file so large screen dumps never slow down normal preference reads. */
 public final class Prefs {
     private Prefs() {}
 
@@ -22,9 +22,12 @@ public final class Prefs {
     public static final String KEY_DEBUG_LOG = "debug_log";
     public static final String KEY_DEBUG_DUMP = "debug_dump";
 
+    public static final String KEY_AUTO_UPDATE = "auto_update";
+    public static final String KEY_LAST_CHECK_AT = "last_update_check_at";
     public static final String KEY_PENDING_INSTALL_NAME = "pending_install_name";
     public static final String KEY_PENDING_INSTALL_SHA = "pending_install_sha";
     public static final String KEY_PENDING_INSTALL_CODE = "pending_install_code";
+    public static final String KEY_PENDING_USER_CONFIRM = "pending_user_confirm";
     public static final String KEY_LAST_VERSION_CODE = "last_version_code";
     public static final String KEY_JUST_UPDATED_NAME = "just_updated_name";
     public static final String KEY_UPDATE_ERROR = "update_error";
@@ -79,6 +82,15 @@ public final class Prefs {
 
     public static void setLightTheme(Context c, boolean light) {
         get(c).edit().putString(KEY_THEME, light ? "light" : "dark").apply();
+    }
+
+    /** Auto-update defaults to ON so every new release downloads and installs automatically. */
+    public static boolean autoUpdateEnabled(Context c) {
+        return get(c).getBoolean(KEY_AUTO_UPDATE, true);
+    }
+
+    public static void setAutoUpdateEnabled(Context c, boolean enabled) {
+        get(c).edit().putBoolean(KEY_AUTO_UPDATE, enabled).apply();
     }
 
     public static String profileName(Context c) {

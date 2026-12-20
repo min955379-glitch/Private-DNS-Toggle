@@ -21,6 +21,7 @@ import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -49,6 +50,9 @@ public class MainActivity extends Activity {
     private TextView customSummaryView;
     private boolean updatingGroup;
 
+    private static volatile boolean foreground;
+    public static boolean isForeground() { return foreground; }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         light = Prefs.isLightTheme(this);
@@ -57,15 +61,23 @@ public class MainActivity extends Activity {
         loadPalette();
         buildUi();
         refresh();
-        // Auto-check has a 6-hour cooldown so rotating or toggling theme never spams GitHub.
+        UpdateJobService.syncSchedule(this);
+        // Auto-check has a 1-hour cooldown when Auto-update is ON.
         Updater.check(this, false);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        foreground = true;
         refresh();
         Updater.resumePendingInstallIfReady(this);
+    }
+
+    @Override
+    protected void onPause() {
+        foreground = false;
+        super.onPause();
     }
 
     private void loadPalette() {
@@ -359,6 +371,37 @@ public class MainActivity extends Activity {
         utilRow.addView(debugBtn, weightedLp(0, 4));
         utilRow.addView(privacyBtn, weightedLp(4, 0));
         moreCard.addView(utilRow);
+
+        // Auto-update toggle (default ON): checks every 12h + on launch, installs automatically.
+        LinearLayout autoRow = new LinearLayout(this);
+        autoRow.setOrientation(LinearLayout.HORIZONTAL);
+        autoRow.setGravity(Gravity.CENTER_VERTICAL);
+        autoRow.setMinHeight(dp(ThemePalette.MIN_TOUCH_DP));
+        TextView autoLabel = new TextView(this);
+        autoLabel.setText(R.string.update_auto_toggle);
+        autoLabel.setTextColor(text);
+        autoLabel.setTextSize(14);
+        autoRow.addView(autoLabel, new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        Switch autoSwitch = new Switch(this);
+        autoSwitch.setChecked(Prefs.autoUpdateEnabled(this));
+        autoSwitch.setMinWidth(dp(ThemePalette.MIN_TOUCH_DP));
+        autoSwitch.setMinHeight(dp(ThemePalette.MIN_TOUCH_DP));
+        autoSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            Prefs.setAutoUpdateEnabled(this, isChecked);
+            UpdateJobService.syncSchedule(this);
+            toast(getString(isChecked
+                    ? R.string.update_auto_enabled_toast
+                    : R.string.update_auto_disabled_toast));
+        });
+        autoRow.addView(autoSwitch);
+        moreCard.addView(autoRow, marginTop(10));
+
+        TextView autoDesc = new TextView(this);
+        autoDesc.setText(R.string.update_auto_desc);
+        autoDesc.setTextColor(secondary);
+        autoDesc.setTextSize(12);
+        moreCard.addView(autoDesc, marginTop(2));
 
         // Check for updates sits at the very bottom of the scroll view.
         Button updateBtn = makeButton(getString(R.string.btn_check_updates), card, text, true);
