@@ -82,6 +82,34 @@ public final class DialogLogic {
                 || s.contains("cancel");
     }
 
+    /** True when the node itself or a nearby row container ancestor is clickable.
+     *  Prevents gesture-tapping static ActionBar/Toolbar titles (e.g. "Network & internet"
+     *  on Infinix HOT 10). */
+    public static boolean hasClickableAncestor(Node n) {
+        Node cur = n;
+        for (int depth = 0; depth < 6 && cur != null; depth++) {
+            if (cur.clickable()) return true;
+            cur = cur.parent();
+        }
+        return false;
+    }
+
+    /** True when the node sits inside an ActionBar / Toolbar header. */
+    public static boolean isToolbarNode(Node n) {
+        Node cur = n;
+        for (int depth = 0; depth < 4 && cur != null; depth++) {
+            String cls = cur.className() == null ? "" : cur.className().toLowerCase(Locale.ROOT);
+            String id = idSuffix(cur);
+            if (cls.contains("toolbar") || cls.contains("actionbar")
+                    || id.contains("toolbar") || id.contains("action_bar")
+                    || id.equals("collapsing_toolbar")) {
+                return true;
+            }
+            cur = cur.parent();
+        }
+        return false;
+    }
+
     public static List<Node> flatten(List<Node> roots) {
         List<Node> out = new ArrayList<>();
         for (Node r : roots) flatten(r, out, new int[]{3000});

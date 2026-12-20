@@ -220,16 +220,15 @@
       "androidVersions": "9-15",
       "path": ["Settings", "More connections", "Private DNS"],
       "altPaths": [
-        ["Settings", "Hotspot & Connections", "Other Connection", "Private DNS"],
         ["Settings", "Multi-Device Connection", "Private DNS"],
-        ["Settings", "Network & internet", "Private DNS"],
+        ["Settings", "Hotspot & Connections", "Other Connection", "Private DNS"],
         ["Settings", "More connection settings", "Private DNS"],
         ["Settings", "Other wireless connections", "Private DNS"],
-        ["Settings", "Wireless & networks", "Private DNS"]
+        ["Settings", "Wireless & networks", "Private DNS"],
+        ["Settings", "Network & internet", "Private DNS"]
       ],
       "intents": [
         "android.settings.PRIVATE_DNS_SETTINGS",
-        "android.settings.WIRELESS_SETTINGS",
         "android.settings.SETTINGS"
       ],
       "optionMode": "auto",
@@ -242,7 +241,7 @@
       },
       "adbNote": "Standard USB or Wireless debugging works. On Android 10 (e.g. Infinix HOT 10), Wireless debugging is not built in — grant WRITE_SECURE_SETTINGS once via PC USB ADB.",
       "batteryGuide": "Open Phone Master > Toolbox > Auto-start management > allow Private DNS Toggle. In Settings > Battery Lab, disable Power Saving Management for this app and lock it in Recents.",
-      "notes": "Confirmed on Infinix HOT 10: Settings > More connections > Private DNS. Other XOS/HiOS versions vary; Settings search is used automatically if menu walking misses."
+      "notes": "Confirmed on Infinix HOT 10 (X682B): Settings > More connections > Private DNS (WIRELESS_SETTINGS opens a stub page, so root Settings is opened directly). Confirmed on Infinix NOTE 50: Settings > Multi-Device Connection > Private DNS."
     },
     {
       "id": "motorola",
