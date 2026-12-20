@@ -1,0 +1,131 @@
+# QA Checklist — Private DNS Toggle (manual, per release)
+
+Run on real phones before calling a release verified. Record: date, tester,
+APK versionCode/versionName, signing cert SHA-256, device model, Android
+version, method (direct/accessibility), pass/fail per section, screenshots
+of any failure screen.
+
+> Environment note (20 Dec 2026): the build VM has **no emulator** —
+> `~/tools/android-sdk` contains platform-tools (adb 37.0.1), build-tools
+> 34.0.0/35.0.0 and platforms android-34/35, but no `emulator/` package, no
+> `system-images/`, and no AVDs. So emulator rows below are **blocked**, not
+> passed, until an emulator + system image are installed. Physical-device
+> testing is the source of truth for this app anyway (OEM Settings labels).
+
+## 0. Build / package sanity
+
+- [ ] `aapt2 dump badging` (or Android Studio APK analyser): package
+      `com.ibrahim.privatednstoggle`, expected versionCode/versionName,
+      `minSdk 26`, `targetSdk 35`, no unexpected permissions, no native libs.
+- [ ] Signature v2+v3 verified (`apksigner verify --verbose`); cert SHA-256
+      matches previous release (same key = update installs over old version).
+- [ ] APK installs as an **update** over the previous version (no uninstall),
+      profile choice + accessibility enablement + ADB grant all survive.
+- [ ] Fresh install on a clean device/profile also works.
+
+## 1. First run / setup
+
+- [ ] App opens, shows correct version, status line honestly reflects
+      accessibility OFF / direct grant missing (no fake "ready").
+- [ ] Accessibility: enable via in-app button; status flips to ready on return.
+- [ ] Android 13+ sideload: restricted-setting flow works (Allow restricted
+      settings → enable).
+- [ ] Direct: `adb shell pm grant com.ibrahim.privatednstoggle
+      android.permission.WRITE_SECURE_SETTINGS` succeeds; app reports direct
+      method available; survives reboot.
+
+## 2. Toggle — direct method (grant given, accessibility OFF)
+
+- [ ] Turn ON: instant, no Settings screen opens;
+      `adb shell settings get global private_dns_mode` = `hostname`,
+      `private_dns_specifier` = selected profile hostname.
+- [ ] Settings → Private DNS screen (opened manually) shows the same state.
+- [ ] Turn OFF: mode = `off`, verified the same way.
+- [ ] Each of the 5 profiles: select, Turn ON, specifier matches the table
+      in README.md exactly.
+- [ ] Widget ON/OFF work with the app closed / swiped from Recents.
+- [ ] Rapid double-tap ON, ON+OFF together: single result, no stuck state,
+      final state matches last intended tap or fails honestly.
+
+## 3. Toggle — accessibility method (no ADB grant)
+
+Per device (minimum: Infinix HOT 10, Samsung Galaxy S23, Infinix HOT 50
+Pro+; add NOTE 50 and any newly claimed brand before claiming support):
+
+- [ ] Turn ON from app: Settings navigates itself, provider option selected,
+      correct hostname written/kept, Save tapped, dialog closes, summary
+      verified, returns Home, success toast. Time it.
+- [ ] Turn OFF from app: same, ends Off + Home.
+- [ ] Turn ON/OFF from widget: same, exactly one Settings opening.
+- [ ] Already ON → tap ON again: no keyboard pop-up, no loop, ends verified.
+- [ ] Already OFF → tap OFF again: same.
+- [ ] Hostname field pre-filled with a different/wrong value → ON overwrites
+      with selected profile; pre-filled correct → kept.
+- [ ] Interrupt mid-run (Back / Home / incoming call): no stuck loop, next
+      tap works, state is either old or new — never half-saved silently.
+- [ ] Failure honesty: break it on purpose (e.g. accessibility on but
+      Settings labels changed / airplane of steps) → honest toast, stays on
+      screen, does NOT go Home claiming success. Deadline fires (no infinite
+      tapping).
+
+## 4. Profiles & persistence
+
+- [ ] Dropdown shows 5 names only (no hostnames in UI), default Ad Blocking.
+- [ ] Selection survives app restart, reboot, and app update.
+- [ ] Widget uses the saved profile after changing it in the app.
+
+## 5. Widget
+
+- [ ] Add widget: default 2×1, no "Problem loading widget", ON/OFF readable.
+- [ ] Resize smaller/larger both directions: layout stretches, no empty
+      dead area, buttons still tappable, labels not clipped badly.
+- [ ] Remove + re-add after update gets the new default size.
+- [ ] Widget works after reboot (before opening the app) and after launcher
+      restart.
+
+## 6. Themes / UI
+
+- [ ] Slate & Amber dark: colours match README table (spot-check background
+      `#1B1F23`, accent `#D9972B`); text readable.
+- [ ] Paper & Ink light: background `#F5F1EA`, accent `#1F5F5B`; readable in
+      bright light; dropdown + status + widget follow the theme.
+- [ ] Theme choice survives restart/reboot/update; switching is instant.
+- [ ] Small screen / large font (display size + font size max): both buttons
+      fully visible or scrollable, nothing cut off.
+- [ ] Replace `docs/screenshots/*.png` mockups with real device screenshots
+      once captured, and update the README honesty note.
+
+## 7. Update flow
+
+- [ ] Check Update with no update available: says so, no crash.
+- [ ] With a newer `version.json` published: prompt → download → installer →
+      update installs over old version, setup preserved.
+- [ ] Offline / GitHub unreachable: graceful failure, toggle still works.
+
+## 8. Regression / edge cases
+
+- [ ] Captive-portal Wi-Fi: OFF lets portal load; ON after joining works.
+- [ ] Network that blocks port 853: failure is visible to user (no silent
+      "connected, no internet" confusion beyond Android's own warning).
+- [ ] Battery optimisation / autostart restrictions (Infinix/Tecno/Xiaomi):
+      service not killed, or user is told how to exempt it.
+- [ ] Accessibility turned off by system/update → app status shows it and
+      re-enable path works (OFF→ON once if gesture capability needs it).
+- [ ] Uninstall removes app + widget cleanly; Private DNS setting itself is
+      left as-is (documented behaviour — user turns it off in Settings).
+
+## 9. Emulator (blocked until SDK has emulator + system images)
+
+- [ ] API 26, 28, 33, 35, latest: install, launch, both themes, widget add.
+- [ ] Direct method on emulator via `adb pm grant`.
+- [ ] Accessibility method on AOSP Settings labels.
+
+## Sign-off
+
+| Device | Android | Method | Result | Tester / date |
+|---|---|---|---|---|
+| Infinix HOT 10 | | | ☐ pass ☐ fail | |
+| Samsung Galaxy S23 | | | ☐ pass ☐ fail | |
+| Infinix HOT 50 Pro+ | | | ☐ pass ☐ fail | |
+| Infinix NOTE 50 | | | ☐ pass ☐ fail | |
+| Emulator | | | ☐ blocked (no system images) | |

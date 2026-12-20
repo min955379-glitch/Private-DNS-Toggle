@@ -1,1 +1,7 @@
-{"versionCode":31,"versionName":"4.1","apkUrl":"https://raw.githubusercontent.com/min955379-glitch/Private-DNS-Toggle/main/PrivateDnsToggle.apk.b64"}
+{
+  "versionCode": 40,
+  "versionName": "5.0",
+  "apkUrl": "https://raw.githubusercontent.com/min955379-glitch/Private-DNS-Toggle/main/PrivateDnsToggle.apk.b64",
+  "sha256": "f9b3bb559e3082d8ac49adbdcc29dee591188e3e1276bc6794bc2e9dc4567cb5",
+  "changelog": "Private DNS Toggle 5.0\n- New dark Slate & Amber and light Paper & Ink themes (dark by default)\n- Widget and app now show the real Private DNS state\n- Faster direct mode with optional one-time ADB setup, verified after every change\n- Accessibility automation only inside Settings, with 10-language support\n- Safer updates: SHA-256 verified, you press Install yourself"
+}

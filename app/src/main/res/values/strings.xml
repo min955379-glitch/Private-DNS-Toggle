@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Private DNS Toggle</string>
+    <string name="app_subtitle">One tap to switch your Private DNS</string>
+    <string name="widget_desc">Turn Private DNS on or off with one tap, and see its real state.</string>
+    <string name="widget_label">Private DNS</string>
+    <string name="accessibility_desc">Taps the Private DNS options inside the Settings app when you press Turn ON or Turn OFF in this app or its widget. It only works inside Settings and does nothing else.</string>
+
+    <string name="status_title">Current Private DNS</string>
+    <string name="status_on">ON · %1$s</string>
+    <string name="status_off">OFF</string>
+    <string name="status_automatic">Automatic</string>
+    <string name="status_unknown">Unknown (%1$s)</string>
+    <string name="status_profile">Profile: %1$s</string>
+    <string name="status_host">Provider: %1$s</string>
+    <string name="status_refresh">Refresh status</string>
+
+    <string name="turn_on">Turn ON DNS</string>
+    <string name="turn_off">Turn OFF DNS</string>
+    <string name="on_short">ON</string>
+    <string name="off_short">OFF</string>
+    <string name="choose_dns">Choose DNS profile</string>
+    <string name="profile_selected_desc">%1$s, %2$s, selected</string>
+    <string name="profile_desc">%1$s, %2$s</string>
+
+    <string-array name="profile_names">
+        <item>Ad Blocking</item>
+        <item>Family / Adult Blocking</item>
+        <item>Fast Web Loading</item>
+        <item>All Tracking Blocking</item>
+        <item>Security / Malware Blocking</item>
+    </string-array>
+    <string-array name="profile_descriptions">
+        <item>Blocks ads and trackers (AdGuard)</item>
+        <item>Blocks adult content too (Mullvad)</item>
+        <item>Fast, no filtering (Cloudflare)</item>
+        <item>Blocks all tracking (Mullvad)</item>
+        <item>Blocks malware domains (Quad9)</item>
+    </string-array>
+
+    <string name="theme_title">Theme</string>
+    <string name="theme_dark">Dark · Slate &amp; Amber</string>
+    <string name="theme_light">Light · Paper &amp; Ink</string>
+    <string name="theme_switch_dark">Switch to dark theme</string>
+    <string name="theme_switch_light">Switch to light theme</string>
+
+    <string name="direct_title">Direct mode (fastest, optional)</string>
+    <string name="direct_ready">Direct mode is ready. ON/OFF changes apply instantly, with no Settings screens.</string>
+    <string name="direct_not_ready">Direct mode is not set up. The app will use Accessibility instead, or open Settings for you. To enable direct mode once, connect the phone to a computer with USB debugging and run this ADB command:</string>
+    <string name="adb_command">adb shell pm grant com.ibrahim.privatednstoggle android.permission.WRITE_SECURE_SETTINGS</string>
+    <string name="copy_adb">Copy ADB command</string>
+    <string name="copied">Copied</string>
+
+    <string name="accessibility_title">Accessibility mode</string>
+    <string name="accessibility_on">Accessibility: ON — ready</string>
+    <string name="accessibility_off">Accessibility: OFF</string>
+    <string name="accessibility_disclosure_title">Before you enable Accessibility</string>
+    <string name="accessibility_disclosure">Private DNS Toggle uses an accessibility service for one job only: when you press Turn ON or Turn OFF (in the app or the widget), it taps the Private DNS options inside the Settings app for you, because Android does not let normal apps change Private DNS directly.\n\n• It only works inside the Settings app.\n• It does not read your messages, passwords, or other apps.\n• It does not collect or send any data.\n• You can turn it off any time in Settings → Accessibility.\n\nIf you prefer, skip this and use direct mode (ADB) or change Private DNS manually in Settings.</string>
+    <string name="accessibility_enable">I understand — open Accessibility settings</string>
+    <string name="accessibility_open">Open Accessibility settings</string>
+    <string name="cancel">Cancel</string>
+
+    <string name="widget_help_title">Home-screen widget</string>
+    <string name="widget_help">Long-press your home screen → Widgets → Private DNS Toggle, then place the widget. It shows the real Private DNS state and has big ON and OFF buttons.</string>
+
+    <string name="manual_title">Manual steps</string>
+    <string name="manual_steps_on">1. Open Settings → Network &amp; internet → Private DNS.\n2. Choose “Private DNS provider hostname”.\n3. Type: %1$s\n4. Tap Save.</string>
+    <string name="manual_steps_off">1. Open Settings → Network &amp; internet → Private DNS.\n2. Choose “Off”.\n3. Tap Save.</string>
+    <string name="manual_open_settings">Open Private DNS settings</string>
+    <string name="manual_show">Show manual steps</string>
+
+    <string name="turning_on">Turning ON Private DNS…</string>
+    <string name="turning_off">Turning OFF Private DNS…</string>
+    <string name="already_on">Private DNS is already ON (%1$s)</string>
+    <string name="already_off">Private DNS is already OFF</string>
+    <string name="done_on">Private DNS ON (%1$s)</string>
+    <string name="done_off">Private DNS OFF</string>
+    <string name="verify_failed">Could not confirm the change. Please check Private DNS in Settings.</string>
+    <string name="fallback_opening">Opening Settings — please finish the Private DNS steps there.</string>
+    <string name="automation_timeout">Private DNS: could not finish automatically. Please do it manually in Settings → Network &amp; internet → Private DNS.</string>
+    <string name="automation_not_found">Private DNS screen not found. Please open Settings → Network &amp; internet → Private DNS and do it manually.</string>
+
+    <string name="version_label">Version %1$s</string>
+    <string name="check_update">Check for update</string>
+    <string name="checking_update">Checking for update…</string>
+    <string name="up_to_date">App is up to date (Version %1$s)</string>
+    <string name="update_available_title">Update available</string>
+    <string name="update_available_message">Version %1$s is available.\n\n%2$s</string>
+    <string name="update_no_changelog">Bug fixes and improvements.</string>
+    <string name="update_download">Download update</string>
+    <string name="update_later">Later</string>
+    <string name="update_downloading">Downloading update…</string>
+    <string name="update_ready_title">Update ready</string>
+    <string name="update_ready_message">Version %1$s was downloaded and verified. Press Install to update. Android will ask you to confirm.</string>
+    <string name="update_install">Install</string>
+    <string name="update_error_network">Could not check for updates. Check your internet connection and try again.</string>
+    <string name="update_error_server">The update server could not be reached. Please try again later.</string>
+    <string name="update_error_data">The update information was not valid, so nothing was downloaded.</string>
+    <string name="update_error_checksum">The downloaded update did not pass its safety check (SHA-256), so it was discarded. Please try again.</string>
+    <string name="update_error_download">The update download failed. Please try again.</string>
+    <string name="update_allow_install">Allow installs from this app, then tap Check for update again.</string>
+    <string name="update_installer_failed">Could not open the installer.</string>
+</resources>

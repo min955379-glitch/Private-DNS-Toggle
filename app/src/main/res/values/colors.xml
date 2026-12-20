@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark theme: Slate &amp; Amber (default) -->
+    <color name="dark_bg">#1B1F23</color>
+    <color name="dark_card">#252A30</color>
+    <color name="dark_text">#E8E6E1</color>
+    <color name="dark_secondary">#9AA0A6</color>
+    <color name="dark_on_bg">#D9972B</color>
+    <color name="dark_on_text">#1B1F23</color>
+    <color name="dark_off_bg">#5B6470</color>
+    <color name="dark_off_text">#F2F0EB</color>
+    <color name="dark_border">#343A41</color>
+
+    <!-- Light theme: Paper &amp; Ink -->
+    <color name="light_bg">#F5F1EA</color>
+    <color name="light_card">#FFFFFF</color>
+    <color name="light_text">#1F2328</color>
+    <color name="light_secondary">#6B6F73</color>
+    <color name="light_on_bg">#1F5F5B</color>
+    <color name="light_on_text">#FFFFFF</color>
+    <color name="light_off_bg">#8A8F94</color>
+    <color name="light_off_text">#FFFFFF</color>
+    <color name="light_border">#DDD6C8</color>
+</resources>

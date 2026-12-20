@@ -1,0 +1,42 @@
+# --- Signing / secrets: NEVER commit ---
+*.keystore
+*.jks
+keystore.properties
+signing.properties
+local.properties
+*.pem
+*.key
+*.p12
+.env
+.env.*
+credentials*.json
+google-services.json
+
+# --- Build output ---
+build/
+app/build/
+build-manual/
+dexroot/
+.gradle/
+out/
+*.apk
+*.aab
+*.apks
+*.idsig
+# NOTE: *.apk.b64 is intentionally NOT ignored -- the in-app updater
+# distributes the release APK base64-encoded from the repo.
+
+# --- Generated / local ---
+gen/
+*.class
+*.dex
+captures/
+.externalNativeBuild/
+.cxx/
+
+# --- IDE / OS ---
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
