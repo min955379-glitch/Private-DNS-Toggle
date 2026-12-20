@@ -129,3 +129,8 @@ Pro+; add NOTE 50 and any newly claimed brand before claiming support):
 | Infinix HOT 50 Pro+ | | | ☐ pass ☐ fail | |
 | Infinix NOTE 50 | | | ☐ pass ☐ fail | |
 | Emulator | | | ☐ blocked (no system images) | |
+
+- [ ] v5.1: Turn ON/OFF from app and widget, direct and accessibility modes, Samsung One UI and other skins.
+- [ ] Accessibility setting on but service not running shows turn OFF/ON message.
+- [ ] BUSY shows message; Reset stuck toggle allows retry.
+- [ ] Copy debug report copies log + Settings structure only on press.

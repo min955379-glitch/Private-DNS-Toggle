@@ -16,7 +16,7 @@ public final class DnsAction {
     private DnsAction() {}
 
     public enum Result { ALREADY, DIRECT_DONE, ACCESSIBILITY_STARTED,
-                         FALLBACK_MANUAL, BUSY }
+                         FALLBACK_MANUAL, BUSY, ACCESSIBILITY_NOT_RUNNING }
 
     // Single-trigger guard: one tap = one run. The accessibility service
     // clears it when it finishes; it also expires so an interrupted run
@@ -43,12 +43,21 @@ public final class DnsAction {
             return Result.DIRECT_DONE;
         }
 
+        DebugLog.start(c, on ? "ON host=" + host : "OFF");
         // Layer 2: accessibility automation inside Settings.
+        if (DnsController.isAccessibilityOn(c)
+                && !DnsController.isAccessibilityRunning()) {
+            DebugLog.add(c, "blocked: accessibility setting on but service not running");
+            toast(c, c.getString(R.string.accessibility_not_running));
+            return Result.ACCESSIBILITY_NOT_RUNNING;
+        }
         if (DnsController.isAccessibilityOn(c)) {
             SharedPreferences p = Prefs.get(c);
             long now = System.currentTimeMillis();
             if (now - p.getLong(Prefs.KEY_ACTIVE_AT, 0) < ACTIVE_MS) {
-                return Result.BUSY; // a toggle is already running
+                DebugLog.add(c, "blocked: BUSY guard, another toggle active");
+                toast(c, c.getString(R.string.busy_retry));
+                return Result.BUSY;
             }
             // Pending only once accessibility is really on, so enabling it
             // in Settings cannot fire a stale toggle.
@@ -65,6 +74,14 @@ public final class DnsAction {
         // Layer 3: manual fallback with clear steps.
         showManualFallback(c, on, host);
         return Result.FALLBACK_MANUAL;
+    }
+
+    /** Clear a stuck pending/active state so the user can retry. */
+    public static void clearStuck(Context c) {
+        Prefs.get(c).edit().remove(Prefs.KEY_PENDING)
+                .remove(Prefs.KEY_ACTIVE_AT).apply();
+        DebugLog.add(c, "stuck state cleared by user");
+        toast(c, c.getString(R.string.stuck_cleared));
     }
 
     /** Open Settings plus step-by-step instructions. Uses a dialog when an

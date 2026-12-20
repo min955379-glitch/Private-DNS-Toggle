@@ -214,3 +214,6 @@ Notes, honestly:
 - [LICENSE](LICENSE) — MIT, © Muhammad Ibrahim.
 - [CHANGELOG.md](CHANGELOG.md) — release history.
 - [QA_CHECKLIST.md](QA_CHECKLIST.md) — manual test checklist for each release.
+
+## v5.1 debug report
+If automation stops, open the app and tap **Copy debug report**, then paste it to the developer. It contains the last run log and last Settings screen structure, is copied only when you press the button, and is never sent anywhere by the app.

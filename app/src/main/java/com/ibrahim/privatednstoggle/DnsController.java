@@ -78,6 +78,11 @@ public final class DnsController {
         return s != null && s.contains(c.getPackageName() + "/");
     }
 
+    /** Real running state, not just the enabled-services setting. */
+    public static boolean isAccessibilityRunning() {
+        return DnsAccessibilityService.isConnected();
+    }
+
     /** Open the official Private DNS settings screen; fall back to the
      *  Settings home screen, then the explicit Settings component. */
     public static boolean openPrivateDnsSettings(Context c) {

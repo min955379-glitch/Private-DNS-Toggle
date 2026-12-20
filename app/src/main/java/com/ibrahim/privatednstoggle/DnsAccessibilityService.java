@@ -2,6 +2,9 @@ package com.ibrahim.privatednstoggle;
 
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.GestureDescription;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Path;
 import android.graphics.Rect;
@@ -70,7 +73,13 @@ public class DnsAccessibilityService extends AccessibilityService {
     private long lastNavTapAt;
     private String lastNavLabel = "";
     private String lastSignature = "";
-    private int scrolls, backs, optionTaps, saveTaps, writeTries;
+    private int scrolls, backs, optionTaps, saveTaps, writeTries, saveMissing;
+    private static volatile boolean connected;
+    public static boolean isConnected() { return connected; }
+    @Override public void onServiceConnected() { connected = true; }
+    @Override public boolean onUnbind(android.content.Intent intent) {
+        connected = false; return super.onUnbind(intent);
+    }
 
     private final Runnable stepRunnable = () -> {
         if (!running) return;
@@ -112,7 +121,8 @@ public class DnsAccessibilityService extends AccessibilityService {
         wantHost = (host != null && DnsProfiles.isValidHostname(host))
                 ? host : Prefs.host(this);
         running = true;
-        scrolls = backs = optionTaps = saveTaps = writeTries = 0;
+        scrolls = backs = optionTaps = saveTaps = writeTries = saveMissing = 0;
+        DebugLog.add(this, "service started pending=" + pending + " host=" + wantHost);
         lastNavLabel = "";
         lastSignature = "";
         lastRowTapAt = 0;
@@ -126,6 +136,7 @@ public class DnsAccessibilityService extends AccessibilityService {
 
     @Override
     public void onDestroy() {
+        connected = false;
         running = false;
         handler.removeCallbacks(stepRunnable);
         handler.removeCallbacks(watchdogRunnable);
@@ -149,6 +160,7 @@ public class DnsAccessibilityService extends AccessibilityService {
                 .remove(Prefs.KEY_PENDING)
                 .remove(Prefs.KEY_ACTIVE_AT)
                 .apply();
+        DebugLog.add(this, "finish ok=" + ok + " msg=" + msg);
         Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
         DnsWidget.updateAll(this);
         if (ok) performGlobalAction(GLOBAL_ACTION_HOME);
@@ -167,6 +179,7 @@ public class DnsAccessibilityService extends AccessibilityService {
         List<AccessibilityNodeInfo> roots = settingsRoots();
         if (roots.isEmpty()) { scheduleStep(1200); return; }
 
+        DebugLog.dump(this, structureDump(roots));
         String signature = signature(roots);
         if (!signature.equals(lastSignature)) {
             lastSignature = signature;
@@ -185,6 +198,9 @@ public class DnsAccessibilityService extends AccessibilityService {
                 && (save != null || automatic != null || hasEdit
                     || (provider != null && off != null));
 
+        DebugLog.add(this, "screen dialog=" + dialogOrPage + " provider="
+                + (provider != null) + " off=" + (off != null)
+                + " save=" + (save != null) + " edit=" + hasEdit);
         if (dialogOrPage) {
             handleDialog(roots, save, wantOn ? provider : off);
             return;
@@ -242,40 +258,63 @@ public class DnsAccessibilityService extends AccessibilityService {
     private void handleDialog(List<AccessibilityNodeInfo> roots,
                               AccessibilityNodeInfo save,
                               AccessibilityNodeInfo option) {
-        if (option == null) { scheduleStep(1200); return; }
-
+        if (option == null) {
+            optionTaps++;
+            DebugLog.add(this, "option not found try=" + optionTaps);
+            if (optionTaps >= MAX_OPTION_TAPS) {
+                finish(false, getString(wantOn
+                        ? R.string.stopped_no_hostname_option
+                        : R.string.stopped_no_off_option));
+                return;
+            }
+            scheduleStep(800); return;
+        }
+        DebugLog.add(this, "option found checked=" + isChecked(option)
+                + " text=" + textOf(option));
         if (!isChecked(option)) {
             if (optionTaps >= MAX_OPTION_TAPS) {
-                finish(false, getString(R.string.automation_not_found));
+                finish(false, getString(R.string.stopped_option_not_selected));
                 return;
             }
             optionTaps++;
-            tap(option, optionTaps % 2 == 0);
+            tapOption(option, optionTaps % 2 == 0);
             markProgress();
-            scheduleStep(1200);
+            scheduleStep(900);
             return;
         }
-
         if (wantOn && !hostIsSet(roots)) {
             if (writeTries >= MAX_WRITE_TRIES) {
-                finish(false, getString(R.string.verify_failed));
+                finish(false, getString(R.string.stopped_could_not_type));
                 return;
             }
             writeTries++;
-            writeHost(roots);
+            boolean wrote = writeHost(roots);
+            DebugLog.add(this, "writeHost try=" + writeTries + " result=" + wrote
+                    + " readbackSet=" + hostIsSet(settingsRoots()));
             markProgress();
-            scheduleStep(1200);
+            scheduleStep(900);
             return;
         }
-
         if (save == null) {
-            // Full-screen page with no Save: selection may apply at once.
-            // The verify check at the top of step() decides success.
-            scheduleStep(1500);
+            saveMissing++;
+            DebugLog.add(this, "save not found try=" + saveMissing
+                    + " (keyboard may hide it)");
+            if (saveMissing == 2 || saveMissing == 4) {
+                performGlobalAction(GLOBAL_ACTION_BACK); // hide keyboard
+            } else if (!scrollForward(roots)) {
+                swipeScreen();
+            }
+            if (saveMissing >= MAX_SAVE_TAPS) {
+                finish(false, getString(R.string.stopped_save_not_found));
+                return;
+            }
+            markProgress();
+            scheduleStep(1000);
             return;
         }
+        saveMissing = 0;
         if (saveTaps >= MAX_SAVE_TAPS) {
-            finish(false, getString(R.string.verify_failed));
+            finish(false, getString(R.string.stopped_save_not_found));
             return;
         }
         saveTaps++;
@@ -430,24 +469,66 @@ public class DnsAccessibilityService extends AccessibilityService {
     private boolean hostIsSet(List<AccessibilityNodeInfo> roots) {
         for (AccessibilityNodeInfo n : edits(roots)) {
             CharSequence t = n.getText();
-            if (t != null && t.toString().trim().equalsIgnoreCase(wantHost)) {
-                return true;
-            }
+            CharSequence h = n.getHintText();
+            if (DebugLog.hostTextMatches(t == null ? null : t.toString(),
+                    h == null ? null : h.toString(), wantHost)) return true;
         }
         return false;
     }
 
-    private void writeHost(List<AccessibilityNodeInfo> roots) {
+    private boolean writeHost(List<AccessibilityNodeInfo> roots) {
         for (AccessibilityNodeInfo n : edits(roots)) {
+            n.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
+            n.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+            Bundle sel = new Bundle();
+            sel.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, 0);
+            CharSequence cur = n.getText();
+            sel.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT,
+                    cur == null ? 0 : cur.length());
+            n.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, sel);
             Bundle args = new Bundle();
             args.putCharSequence(
                     AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
                     wantHost);
-            n.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
-            if (n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) {
-                return;
+            boolean ok = n.performAction(
+                    AccessibilityNodeInfo.ACTION_SET_TEXT, args);
+            n.refresh();
+            if (ok && hostIsSet(settingsRoots())) return true;
+            // Clipboard paste fallback (restore old clip after).
+            try {
+                ClipboardManager cm = (ClipboardManager)
+                        getSystemService(Context.CLIPBOARD_SERVICE);
+                ClipData old = cm == null ? null : cm.getPrimaryClip();
+                if (cm != null) {
+                    cm.setPrimaryClip(ClipData.newPlainText("host", wantHost));
+                    n.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
+                    n.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, sel);
+                    ok = n.performAction(AccessibilityNodeInfo.ACTION_PASTE);
+                    n.refresh();
+                    if (old != null) cm.setPrimaryClip(old);
+                    if (ok && hostIsSet(settingsRoots())) return true;
+                }
+            } catch (Exception e) {
+                DebugLog.add(this, "paste fallback failed: " + e);
             }
         }
+        return hostIsSet(settingsRoots());
+    }
+
+    private String structureDump(List<AccessibilityNodeInfo> roots) {
+        StringBuilder sb = new StringBuilder();
+        for (AccessibilityNodeInfo n : allNodes(roots)) {
+            sb.append("text=").append(textOf(n))
+              .append(" id=").append(n.getViewIdResourceName())
+              .append(" class=").append(n.getClassName())
+              .append(" checkable=").append(n.isCheckable())
+              .append(" checked=").append(n.isChecked())
+              .append(" editable=").append(n.isEditable())
+              .append(" clickable=").append(n.isClickable())
+              .append("\n");
+            if (sb.length() > 19000) break;
+        }
+        return sb.toString();
     }
 
     private String signature(List<AccessibilityNodeInfo> roots) {
@@ -476,28 +557,53 @@ public class DnsAccessibilityService extends AccessibilityService {
 
     private boolean isChecked(AccessibilityNodeInfo n) {
         if (n.isChecked() || n.isSelected()) return true;
-        AccessibilityNodeInfo p = n.getParent();
-        if (p != null) {
+        // Nearest checkable in ancestors' subtrees (Samsung: radio is a
+        // sibling far below the two-line provider label + description).
+        Rect nr = new Rect(); n.getBoundsInScreen(nr);
+        AccessibilityNodeInfo best = null; int bestDist = Integer.MAX_VALUE;
+        AccessibilityNodeInfo p = n;
+        for (int depth = 0; depth < 4 && p != null; depth++) {
             if (p.isChecked() || p.isSelected()) return true;
-            Rect nr = new Rect();
-            n.getBoundsInScreen(nr);
-            for (int i = 0; i < p.getChildCount(); i++) {
-                AccessibilityNodeInfo c = p.getChild(i);
-                if (c == null || !c.isCheckable()) continue;
-                Rect cr = new Rect();
-                c.getBoundsInScreen(cr);
-                if (Math.abs(cr.centerY() - nr.centerY())
-                        < Math.max(nr.height(), 60)) {
-                    return c.isChecked();
-                }
+            List<AccessibilityNodeInfo> sub = new ArrayList<>();
+            collect(p, sub, new int[]{300});
+            for (AccessibilityNodeInfo c : sub) {
+                if (!c.isCheckable()) continue;
+                Rect cr = new Rect(); c.getBoundsInScreen(cr);
+                int d = Math.abs(cr.centerY() - nr.centerY());
+                if (d < bestDist) { bestDist = d; best = c; }
             }
+            if (best != null && depth >= 1) break;
+            p = p.getParent();
         }
+        if (best != null) return best.isChecked();
         CharSequence d = n.getContentDescription();
         if (d != null) {
-            String s = d.toString().toLowerCase(java.util.Locale.ROOT);
-            return s.contains("selected") && !s.contains("not selected");
+            String t = d.toString().toLowerCase(java.util.Locale.ROOT);
+            return t.contains("selected") && !t.contains("not selected");
         }
         return false;
+    }
+
+    private void tapOption(AccessibilityNodeInfo option, boolean gesture) {
+        // Prefer tapping the radio itself / row right side (proven v4.1
+        // behaviour on Samsung), alternating with normal click.
+        AccessibilityNodeInfo p = option.getParent();
+        if (p != null) {
+            List<AccessibilityNodeInfo> sub = new ArrayList<>();
+            collect(p, sub, new int[]{300});
+            for (AccessibilityNodeInfo c : sub) {
+                if (c.isCheckable()) {
+                    Rect r = new Rect(); c.getBoundsInScreen(r);
+                    if (r.width() > 0) { gesture(r.centerX(), r.centerY()); return; }
+                }
+            }
+            Rect r = new Rect(); p.getBoundsInScreen(r);
+            if (gesture && r.width() > 0) {
+                gesture(r.right - Math.max(24, r.width() / 10), r.centerY());
+                return;
+            }
+        }
+        tap(option, gesture);
     }
 
     private void tap(AccessibilityNodeInfo node, boolean forceGesture) {

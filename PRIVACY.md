@@ -30,7 +30,7 @@ app (`allowBackup=false`).
 
 If you enable it, the accessibility service exists for one job: after **you**
 tap Turn ON/OFF, it taps the Private DNS options in Android Settings and
-verifies the result (and, during an in-app update, taps Install/Update in
+The app never taps Install/Update; the user presses Install themselves.
 the system installer). It does not read your messages, passwords, or other
 apps' content for any other purpose, and it sends nothing anywhere. You can
 disable it at any time in Settings → Accessibility, and the direct (ADB)

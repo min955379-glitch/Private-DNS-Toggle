@@ -300,6 +300,23 @@ public class MainActivity extends Activity {
             }
         });
         acc.addView(accBtn);
+        Button reset = button(getString(R.string.reset_stuck),
+                cOffBg, cOffText, 48);
+        reset.setOnClickListener(v -> { DnsAction.clearStuck(this); refreshStatus(); });
+        acc.addView(reset);
+        Button debug = button(getString(R.string.copy_debug),
+                cOffBg, cOffText, 48);
+        debug.setOnClickListener(v -> {
+            ClipboardManager cm = (ClipboardManager)
+                    getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) {
+                cm.setPrimaryClip(ClipData.newPlainText(
+                        "debug", DebugLog.report(this)));
+                Toast.makeText(this, R.string.debug_copied,
+                        Toast.LENGTH_LONG).show();
+            }
+        });
+        acc.addView(debug);
         root.addView(acc);
 
         // Widget help
@@ -385,8 +402,11 @@ public class MainActivity extends Activity {
                 + "\n" + getString(R.string.status_host, Prefs.host(this)));
         directStatus.setText(DnsController.hasDirectPermission(this)
                 ? R.string.direct_ready : R.string.direct_not_ready);
-        accessibilityStatus.setText(DnsController.isAccessibilityOn(this)
-                ? R.string.accessibility_on : R.string.accessibility_off);
+        accessibilityStatus.setText(!DnsController.isAccessibilityOn(this)
+                ? getString(R.string.accessibility_off)
+                : DnsController.isAccessibilityRunning()
+                    ? getString(R.string.accessibility_running)
+                    : getString(R.string.accessibility_not_running));
         refreshProfileSelection();
         DnsWidget.updateAll(this);
     }

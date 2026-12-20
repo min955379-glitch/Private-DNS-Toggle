@@ -3,6 +3,12 @@
 All notable changes to Private DNS Toggle. Dates are the build/release dates
 recorded during development (all v1.x–v4.x work happened on 20 Dec 2026).
 
+## 5.1 — 20 Dec 2026
+
+- Fix Samsung/generic Turn ON regression: nearest-radio checked detection, radio/row tap, robust hostname typing (focus, SET_TEXT, clipboard paste fallback, read-back, hint handling), keyboard-hidden Save handling.
+- Real accessibility running flag, no silent BUSY, reset stuck toggle, specific stopped reasons, Copy debug report (local only).
+- PRIVACY.md corrected: app never taps Install.
+
 ## 5.0 — 20 Dec 2026
 
 - **Direct method (ADB):** one-time

@@ -14,6 +14,8 @@ public final class Prefs {
     public static final String KEY_PENDING_AT = "pending_at";
     public static final String KEY_ACTIVE_AT = "active_at";
     public static final String KEY_PENDING_HOST = "pending_host";
+    public static final String KEY_DEBUG_LOG = "debug_log";
+    public static final String KEY_DEBUG_DUMP = "debug_dump";
 
     public static SharedPreferences get(Context c) {
         return c.getSharedPreferences(FILE, Context.MODE_PRIVATE);
