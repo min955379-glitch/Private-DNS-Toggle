@@ -7,9 +7,9 @@ public class DnsProfilesTest {
     @Test public void fiveProfilesWithExpectedHosts() {
         assertEquals(5, DnsProfiles.count());
         assertEquals("dns.adguard-dns.com", DnsProfiles.host(0));
-        assertEquals("family.dns.mullvad.net", DnsProfiles.host(1));
+        assertEquals("family.adguard-dns.com", DnsProfiles.host(1));
         assertEquals("one.one.one.one", DnsProfiles.host(2));
-        assertEquals("all.dns.mullvad.net", DnsProfiles.host(3));
+        assertEquals("child-noads.joindns4.eu", DnsProfiles.host(3));
         assertEquals("dns.quad9.net", DnsProfiles.host(4));
     }
 

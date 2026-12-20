@@ -1,7 +1,7 @@
 {
-  "versionCode": 44,
-  "versionName": "5.4",
+  "versionCode": 45,
+  "versionName": "5.5",
   "apkUrl": "https://raw.githubusercontent.com/min955379-glitch/Private-DNS-Toggle/main/PrivateDnsToggle.apk.b64",
-  "sha256": "d6f95f9b14633636daf3fbdf8040c1b1c395c07a4ac8914b4392eace97942bc1",
-  "changelog": "Private DNS Toggle 5.4\n- Fix Samsung One UI dialog with no radio nodes: clickable private_dns_mode row containers detected by view-id/labels/order\n- Turn ON clicks only the provider row, verifies Selected marker + field enabling; Turn OFF only the Off row\n- Raw private_dns_mode/specifier logged at start; already-ON only when mode=hostname with matching specifier"
+  "sha256": "96956157d77981b871a6cd423b9089f1764ca735b0da31c6a0829237c6a284c3",
+  "changelog": "Private DNS Toggle 5.5\n- Fix hostname repeated ~5 times: clear+verify empty before any write, SET_TEXT exact, paste once only on verified-empty field, never append, Save only on exact hostname\n- Mullvad DNS discontinued 2 Nov 2026: Family is now family.adguard-dns.com, All Tracking is now child-noads.joindns4.eu; AdGuard/Cloudflare/Quad9 hosts re-verified"
 }

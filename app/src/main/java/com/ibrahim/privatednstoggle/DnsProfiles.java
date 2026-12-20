@@ -11,9 +11,9 @@ public final class DnsProfiles {
     };
     public static final String[] HOSTS = {
         "dns.adguard-dns.com",       // Ad Blocking (default)
-        "family.dns.mullvad.net",    // Family / Adult Blocking
+        "family.adguard-dns.com",    // Family / Adult Blocking
         "one.one.one.one",           // Fast Web Loading
-        "all.dns.mullvad.net",       // All Tracking Blocking
+        "child-noads.joindns4.eu",   // All Tracking Blocking
         "dns.quad9.net"              // Security / Malware Blocking
     };
     public static final int DEFAULT_INDEX = 0;

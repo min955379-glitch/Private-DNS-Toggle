@@ -50,7 +50,7 @@ only for the Private DNS mode/hostname values when you tap ON/OFF.
 ## Your DNS provider sees your DNS queries
 
 Turning Private DNS ON sends your DNS lookups, encrypted (DNS-over-TLS), to
-the provider you selected — AdGuard, Mullvad, Cloudflare (`one.one.one.one`)
+the provider you selected — AdGuard, DNS4EU, Cloudflare (`one.one.one.one`)
 or Quad9, depending on the profile. That provider can see the domain names
 your phone looks up, under **their** privacy policies, which you should read
 if this matters to you. This is true of any Private DNS use, with or without

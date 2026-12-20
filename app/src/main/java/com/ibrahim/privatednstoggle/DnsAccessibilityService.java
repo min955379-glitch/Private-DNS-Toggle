@@ -60,7 +60,7 @@ public class DnsAccessibilityService extends AccessibilityService {
     static final int MAX_STEPS = 120;
     static final int MAX_DIALOG_READS = 4;
     static final int MAX_FIELD_WAITS = 6;
-    static final int MAX_WRITE_TRIES = 4;
+    static final int MAX_WRITE_TRIES = 2;
     static final int MAX_SAVE_TAPS = 4;
     static final int MAX_VERIFY_READS = 4;
     static final int MAX_ROW_TAPS = 4;
@@ -634,57 +634,106 @@ public class DnsAccessibilityService extends AccessibilityService {
         return (long) a.rect.width() * a.rect.height();
     }
 
-    private boolean hostIsSetFresh() {
+    /** Fresh hostname-field node: re-read the screen for every field
+     *  operation so bounds/text/selection are never stale (the v5.4
+     *  duplication bug reused a stale selection bundle). */
+    private ANode freshField(String viewId) {
+        ANode fallback = null;
         for (DialogLogic.Node n
                 : DialogLogic.flatten(asNodes(snapshotRoots()))) {
             ANode a = (ANode) n;
-            if (a.editable() && DebugLog.hostTextMatches(
-                    a.info.getText() == null ? null
-                            : a.info.getText().toString(),
-                    a.hint(), wantHost)) {
-                return true;
+            if (!a.editable() || !DialogLogic.boundsVisible(a)) continue;
+            if (viewId != null && viewId.equals(a.viewId())) return a;
+            String id = a.viewId() == null ? "" : a.viewId();
+            if (id.contains("hostname") || id.contains("private_dns")) {
+                if (fallback == null) fallback = a;
+            } else if (fallback == null && a.enabled()) {
+                fallback = a;
             }
         }
-        return false;
+        return fallback;
     }
 
-    /** Focus, SET_TEXT, read back; clipboard paste fallback (old clip
-     *  restored). Hint text never counts as the typed value. */
+    /** v5.5: clear-verify-empty before any write, SET_TEXT exact,
+     *  paste once per verified-clear cycle only, exact read-back.
+     *  Never appends to existing text, so the hostname can never be
+     *  duplicated; Save is reached only on exact equality (the
+     *  caller's fieldAction re-checks before the Save phase). */
     private boolean writeHost(ANode field) {
-        AccessibilityNodeInfo n = field.info;
-        n.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
-        n.performAction(AccessibilityNodeInfo.ACTION_CLICK);
-        Bundle sel = new Bundle();
-        sel.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, 0);
-        CharSequence cur = n.getText();
-        sel.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT,
-                cur == null ? 0 : cur.length());
-        n.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, sel);
-        Bundle args = new Bundle();
-        args.putCharSequence(
-                AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
-                wantHost);
-        boolean ok = n.performAction(
-                AccessibilityNodeInfo.ACTION_SET_TEXT, args);
-        n.refresh();
-        if (ok && hostIsSetFresh()) return true;
+        final String viewId = field.viewId();
+        ClipboardManager cm = null;
+        ClipData oldClip = null;
         try {
-            ClipboardManager cm = (ClipboardManager)
-                    getSystemService(Context.CLIPBOARD_SERVICE);
+            cm = (ClipboardManager) getSystemService(
+                    Context.CLIPBOARD_SERVICE);
             if (cm != null) {
-                ClipData old = cm.getPrimaryClip();
+                oldClip = cm.getPrimaryClip();
                 cm.setPrimaryClip(ClipData.newPlainText("host", wantHost));
-                n.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
-                n.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, sel);
-                ok = n.performAction(AccessibilityNodeInfo.ACTION_PASTE);
-                n.refresh();
-                if (old != null) cm.setPrimaryClip(old);
-                if (ok && hostIsSetFresh()) return true;
             }
         } catch (Exception e) {
-            DebugLog.add(this, "paste fallback failed: " + e);
+            DebugLog.add(this, "clipboard unavailable: " + e);
+            cm = null;
         }
-        return hostIsSetFresh();
+        try {
+            HostWriteLogic.Field adapter = new HostWriteLogic.Field() {
+                public boolean focus() {
+                    ANode f = freshField(viewId);
+                    if (f == null) return false;
+                    boolean ok = f.info.performAction(
+                            AccessibilityNodeInfo.ACTION_FOCUS);
+                    if (!f.info.isFocused()) {
+                        ok = f.info.performAction(
+                                AccessibilityNodeInfo.ACTION_CLICK) || ok;
+                    }
+                    return ok;
+                }
+                public boolean selectAll() {
+                    ANode f = freshField(viewId);
+                    if (f == null) return false;
+                    CharSequence cur = f.info.getText();
+                    Bundle sel = new Bundle();
+                    sel.putInt(AccessibilityNodeInfo
+                            .ACTION_ARGUMENT_SELECTION_START_INT, 0);
+                    sel.putInt(AccessibilityNodeInfo
+                            .ACTION_ARGUMENT_SELECTION_END_INT,
+                            cur == null ? 0 : cur.length());
+                    return f.info.performAction(
+                            AccessibilityNodeInfo.ACTION_SET_SELECTION, sel);
+                }
+                public boolean setText(String text) {
+                    ANode f = freshField(viewId);
+                    if (f == null) return false;
+                    Bundle args = new Bundle();
+                    args.putCharSequence(AccessibilityNodeInfo
+                            .ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
+                    return f.info.performAction(
+                            AccessibilityNodeInfo.ACTION_SET_TEXT, args);
+                }
+                public boolean paste() {
+                    ANode f = freshField(viewId);
+                    if (f == null) return false;
+                    return f.info.performAction(
+                            AccessibilityNodeInfo.ACTION_PASTE);
+                }
+                public String text() {
+                    ANode f = freshField(viewId);
+                    if (f == null || f.info.getText() == null) return null;
+                    return f.info.getText().toString();
+                }
+                public String hint() {
+                    ANode f = freshField(viewId);
+                    return f == null ? null : f.hint();
+                }
+            };
+            return HostWriteLogic.writeExact(adapter, wantHost,
+                    msg -> DebugLog.add(this, msg));
+        } finally {
+            try {
+                if (cm != null && oldClip != null) {
+                    cm.setPrimaryClip(oldClip);
+                }
+            } catch (Exception ignored) {}
+        }
     }
 
     private String structureDump(List<ANode> roots) {

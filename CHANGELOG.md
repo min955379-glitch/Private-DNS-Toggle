@@ -3,6 +3,33 @@
 All notable changes to Private DNS Toggle. Dates are the build/release dates
 recorded during development (all v1.x–v4.x work happened on 20 Dec 2026).
 
+## 5.5 — 20 Dec 2026
+
+- Fix hostname duplication (screenshot: `one.one.one.one` repeated ~5
+  times, "Copied." toast, Save never tapped). Root cause: `writeHost()`
+  computed a selection bundle once from the old field text, tried
+  SET_TEXT, and on read-back mismatch pasted with that stale selection;
+  where selection was not honoured each paste appended, and the outer
+  retry loop repeated it. New `HostWriteLogic`: every cycle clears first
+  (focus, select-all with fresh length, SET_TEXT "", verify read-back
+  empty — hint counts as empty), then SET_TEXT exact + exact read-back;
+  paste only once per verified-clear cycle after select-all, never onto
+  existing text; wrong/duplicated read-back clears and retries bounded
+  (3 cycles, 2 outer tries), then stops with "Stopped: could not type
+  the hostname". Save is reached only on exact hostname equality.
+  Field node is re-read fresh for every operation.
+- Profile audit (20 Dec 2026): Mullvad discontinued its public
+  encrypted DNS on 2 Nov 2026, so `family.dns.mullvad.net` and
+  `all.dns.mullvad.net` no longer work. Replaced: Family / Adult
+  Blocking is now `family.adguard-dns.com` (AdGuard Family), All
+  Tracking Blocking is now `child-noads.joindns4.eu` (DNS4EU
+  protective + child protection + ad/tracking blocking). Verified
+  unchanged and correct: `dns.adguard-dns.com`, `one.one.one.one`
+  (Cloudflare), `dns.quad9.net` (Quad9).
+- New `HostWriteLogicTest` fake-field tests (append-paste, failed
+  SET_TEXT, clear-not-verified blocks paste, duplicated read-back,
+  hint-as-empty, every profile host exact once). 51 unit tests pass.
+
 ## 5.4 — 20 Dec 2026
 
 - Fix Turn ON stuck on the real Samsung One UI dialog from Ibrahim's

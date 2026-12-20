@@ -25,10 +25,15 @@ digging through Settings every time.
   | Profile | Private DNS hostname |
   |---|---|
   | Ad Blocking (default) | `dns.adguard-dns.com` |
-  | Family / Adult Blocking | `family.dns.mullvad.net` |
+  | Family / Adult Blocking | `family.adguard-dns.com` |
   | Fast Web Loading | `one.one.one.one` |
-  | All Tracking Blocking | `all.dns.mullvad.net` |
+  | All Tracking Blocking | `child-noads.joindns4.eu` |
   | Security / Malware Blocking | `dns.quad9.net` |
+
+> Profile note (v5.5, 20 Dec 2026): Mullvad discontinued its public
+> encrypted DNS on 2 Nov 2026, so the old Mullvad family/all hostnames
+> stopped working and were replaced above (AdGuard Family and DNS4EU
+> child-noads). The other three hostnames were re-verified unchanged.
 
 - **Two ways to apply the change** (see one-time setup below):
   1. **Direct method (ADB grant, recommended)** — after a one-time computer
@@ -210,7 +215,7 @@ Notes, honestly:
 
 - [PRIVACY.md](PRIVACY.md) — short version: nothing is collected; the only
   network call is the GitHub update check; your DNS provider (AdGuard,
-  Mullvad, Cloudflare, Quad9) sees your DNS queries, as with any Private DNS.
+  DNS4EU, Cloudflare, Quad9) sees your DNS queries, as with any Private DNS.
 - [LICENSE](LICENSE) — MIT, © Muhammad Ibrahim.
 - [CHANGELOG.md](CHANGELOG.md) — release history.
 - [QA_CHECKLIST.md](QA_CHECKLIST.md) — manual test checklist for each release.

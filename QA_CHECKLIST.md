@@ -61,6 +61,17 @@ Pro+; add NOTE 50 and any newly claimed brand before claiming support):
 - [ ] Already OFF → tap OFF again: same.
 - [ ] Hostname field pre-filled with a different/wrong value → ON overwrites
       with selected profile; pre-filled correct → kept.
+- [ ] v5.5 hostname write: field pre-filled with another profile host,
+      switch profile, Turn ON: field ends with the exact new hostname
+      ONCE (never repeated/duplicated), Save tapped, dialog closes.
+      Repeat for each of the 5 profiles (incl. Fast Web Loading
+      `one.one.one.one` from an AdGuard-filled field).
+- [ ] v5.5 profiles resolve: after Turn ON per profile, browse a site;
+      Family (`family.adguard-dns.com`) and All Tracking
+      (`child-noads.joindns4.eu`) must load pages (old Mullvad hosts
+      were discontinued 2 Nov 2026 and must not appear anywhere).
+- [ ] Keyboard covering Save after typing: keyboard hides / Save is
+      tapped, dialog closes, real state verified before Home.
 - [ ] Interrupt mid-run (Back / Home / incoming call): no stuck loop, next
       tap works, state is either old or new — never half-saved silently.
 - [ ] Failure honesty: break it on purpose (e.g. accessibility on but
