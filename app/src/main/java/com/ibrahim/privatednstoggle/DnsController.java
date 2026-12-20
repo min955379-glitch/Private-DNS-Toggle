@@ -187,7 +187,7 @@ public final class DnsController {
         boolean vpn = hasActiveVpn(c);
         boolean activePrivate = false;
         String activeServer = "";
-        if (isSupported()) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             try {
                 ConnectivityManager cm = (ConnectivityManager)
                         c.getSystemService(Context.CONNECTIVITY_SERVICE);
