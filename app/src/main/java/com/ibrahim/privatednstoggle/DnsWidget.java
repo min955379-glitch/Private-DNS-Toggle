@@ -45,11 +45,9 @@ public class DnsWidget extends AppWidgetProvider {
     }
 
     private static PendingIntent toggleIntent(Context c, DnsState.Target target, int req) {
-        Intent i = new Intent(c, ToggleActivity.class);
-        i.putExtra(ToggleActivity.EXTRA_TARGET, Prefs.targetToString(target));
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
-                | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        return PendingIntent.getActivity(c, req, i,
+        Intent i = new Intent(c, WidgetToggleReceiver.class);
+        i.putExtra(WidgetToggleReceiver.EXTRA_TARGET, Prefs.targetToString(target));
+        return PendingIntent.getBroadcast(c, req, i,
                 PendingIntent.FLAG_UPDATE_CURRENT
                         | PendingIntent.FLAG_IMMUTABLE);
     }

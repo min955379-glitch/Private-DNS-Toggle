@@ -52,6 +52,9 @@ public class PackageReplacedReceiver extends BroadcastReceiver {
         if (apk.exists()) apk.delete();
         if (part.exists()) part.delete();
 
+        // Refresh home-screen widgets so updated PendingIntents take effect immediately.
+        DnsWidget.updateAll(context);
+
         // Ensure future releases continue auto-updating after every update.
         UpdateJobService.syncSchedule(context);
     }

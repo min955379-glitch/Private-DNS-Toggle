@@ -90,7 +90,7 @@ public final class DnsAction {
                     .putLong(Prefs.KEY_ACTIVE_AT, now)
                     .apply();
             toast(c, turningText(c, target));
-            DnsController.openPrivateDnsSettings(c);
+            DnsAccessibilityService.openSettingsOrFallback(c);
             return Result.ACCESSIBILITY_STARTED;
         }
 

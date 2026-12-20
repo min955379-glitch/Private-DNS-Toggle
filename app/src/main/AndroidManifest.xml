@@ -74,8 +74,12 @@
         <activity
             android:name=".ToggleActivity"
             android:exported="false"
+            android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:excludeFromRecents="true" />
+        <receiver
+            android:name=".WidgetToggleReceiver"
+            android:exported="false" />
         <receiver
             android:name=".DnsWidget"
             android:exported="true"
