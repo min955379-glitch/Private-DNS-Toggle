@@ -106,20 +106,20 @@ public final class SettingsLabels {
     };
 
     public static final String[] SAVE = {
-        "Save", "SAVE", "OK", "Done",
-        "محفوظ کریں", "ٹھیک ہے", "ہو گیا",
-        "सहेजें", "ठीक है", "हो गया",
-        "حفظ", "موافق", "تم",
-        "保存", "确定", "儲存", "確定",
+        "Save", "SAVE", "OK", "Done", "Apply", "Confirm",
+        "محفوظ کریں", "ٹھیک ہے", "ہو گیا", "لاگو کریں", "تصدیق کریں",
+        "सहेजें", "ठीक है", "हो गया", "लागू करें",
+        "حفظ", "موافق", "تم", "تطبيق", "تأكيد",
+        "保存", "确定", "应用", "确认", "儲存", "確定", "套用", "確認",
         "সংরক্ষণ", "সংরক্ষণ করুন", "ঠিক আছে",
         "ذخیره", "تایید",
-        "Speichern", "Fertig",
-        "Guardar", "Aceptar", "Listo", "Hecho",
-        "Enregistrer", "Terminé",
-        "Salvar", "Concluído", "Pronto",
-        "Simpan", "Selesai",
-        "Kaydet", "Tamam", "Bitti",
-        "Сохранить", "ОК", "Готово"
+        "Speichern", "Fertig", "Übernehmen",
+        "Guardar", "Aceptar", "Listo", "Hecho", "Aplicar", "Confirmar",
+        "Enregistrer", "Terminé", "Appliquer", "Confirmer",
+        "Salvar", "Concluído", "Pronto", "Aplicar", "Confirmar",
+        "Simpan", "Selesai", "Terapkan", "Konfirmasi",
+        "Kaydet", "Tamam", "Bitti", "Uygula", "Onayla",
+        "Сохранить", "ОК", "Готово", "Применить", "Подтвердить"
     };
 
     public static final String[] PRIVATE_DNS = {
@@ -140,14 +140,18 @@ public final class SettingsLabels {
     };
 
     public static final String[] NAV = {
-        // EN (including singular "Other Connection" for Infinix HOT 50 Pro+!)
+        // EN (including singular "Other Connection" for Infinix HOT 50 Pro+
+        // and "More connections" for Infinix HOT 10 XOS!)
         "Network & internet", "Network & Internet", "Connections",
-        "More connections", "More connection settings",
-        "Connection & sharing", "More connectivity options",
-        "Other wireless connections", "Other connection settings",
-        "Other Connection", "Other connections",
-        "Other networks and connections", "Wi-Fi & network",
-        "SIM & Network Settings", "Hotspot & Connections",
+        "More connections", "More connection settings", "More connection",
+        "Connection & sharing", "Connection and sharing",
+        "More connectivity options", "More connectivity",
+        "Other wireless connections", "Other wireless connection",
+        "Other connection settings", "Other Connection", "Other connections",
+        "Other networks and connections", "Other networks & connections",
+        "Wireless & networks", "Wireless and networks",
+        "Network & connections", "Network and connections",
+        "Wi-Fi & network", "SIM & Network Settings", "Hotspot & Connections",
         "Multi-Device Connection", "More settings", "More", "Advanced",
         "Connectivity", "Network",
         // UR
@@ -259,10 +263,11 @@ public final class SettingsLabels {
                 String rest = n.substring(l.length());
                 if (rest.startsWith(":") || rest.startsWith("·")
                         || rest.startsWith("-") || rest.startsWith("—")
-                        || rest.startsWith("(") || rest.startsWith(",")) {
+                        || rest.startsWith("–") || rest.startsWith("(")
+                        || rest.startsWith(",")) {
                     return true;
                 }
-                if (rest.startsWith(" ")) {
+                if (rest.startsWith(" ") || rest.startsWith("\u00a0")) {
                     String tail = rest.trim();
                     if (matches(tail, Category.OFF)
                             || matches(tail, Category.AUTOMATIC)
@@ -311,6 +316,15 @@ public final class SettingsLabels {
                 || id.contains("search_bar")
                 || id.contains("search_src_text")
                 || id.contains("search_edit")
+                || id.contains("search_button")
+                || id.contains("search_mag_icon")
+                || id.contains("open_search_view_edit_text")
+                || id.contains("search_view")
+                || id.contains("search_plate")
+                || id.contains("search_box")
+                || id.contains("settings_search")
+                || id.contains("action_search")
+                || id.contains("search_input")
                 || id.equals("menu_search")
                 || id.equals("search");
     }

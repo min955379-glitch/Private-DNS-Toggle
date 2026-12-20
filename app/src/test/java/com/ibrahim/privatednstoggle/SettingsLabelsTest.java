@@ -18,6 +18,10 @@ public class SettingsLabelsTest {
         assertTrue(SettingsLabels.matches("منتخب", SettingsLabels.Category.PROVIDER) == false);
         assertTrue(SettingsLabels.matches("Speichern", SettingsLabels.Category.SAVE));
         assertTrue(SettingsLabels.matches("محفوظ کریں", SettingsLabels.Category.SAVE));
+        assertTrue(SettingsLabels.matches("Apply", SettingsLabels.Category.SAVE));
+        assertTrue(SettingsLabels.matches("Confirm", SettingsLabels.Category.SAVE));
+        assertTrue(SettingsLabels.matches("Wireless & networks", SettingsLabels.Category.NAV));
+        assertTrue(SettingsLabels.matches("More connections", SettingsLabels.Category.NAV));
     }
 
     @Test public void privateDnsRowRejectsProviderOption() {
@@ -43,6 +47,7 @@ public class SettingsLabelsTest {
         assertTrue(SettingsLabels.isSearchTriggerText("ترتیبات تلاش کریں"));
         assertTrue(SettingsLabels.isSearchTriggerText("搜索设置"));
         assertTrue(SettingsLabels.isSearchViewId("com.android.settings.intelligence:id/search_src_text"));
+        assertTrue(SettingsLabels.isSearchViewId("com.android.settings:id/open_search_view_edit_text"));
         assertFalse(SettingsLabels.isSearchViewId("com.android.settings:id/private_dns_mode_off"));
     }
 }

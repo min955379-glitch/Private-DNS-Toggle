@@ -222,7 +222,10 @@
       "altPaths": [
         ["Settings", "Hotspot & Connections", "Other Connection", "Private DNS"],
         ["Settings", "Multi-Device Connection", "Private DNS"],
-        ["Settings", "Network & internet", "Private DNS"]
+        ["Settings", "Network & internet", "Private DNS"],
+        ["Settings", "More connection settings", "Private DNS"],
+        ["Settings", "Other wireless connections", "Private DNS"],
+        ["Settings", "Wireless & networks", "Private DNS"]
       ],
       "intents": [
         "android.settings.PRIVATE_DNS_SETTINGS",
@@ -237,9 +240,9 @@
         "provider": ["Private DNS provider hostname"],
         "save": ["Save"]
       },
-      "adbNote": "Standard USB or Wireless debugging works directly.",
+      "adbNote": "Standard USB or Wireless debugging works. On Android 10 (e.g. Infinix HOT 10), Wireless debugging is not built in — grant WRITE_SECURE_SETTINGS once via PC USB ADB.",
       "batteryGuide": "Open Phone Master > Toolbox > Auto-start management > allow Private DNS Toggle. In Settings > Battery Lab, disable Power Saving Management for this app and lock it in Recents.",
-      "notes": "Very common in Pakistan. Menu location varies between XOS/HiOS versions; Settings search is used automatically if menu walking misses."
+      "notes": "Confirmed on Infinix HOT 10: Settings > More connections > Private DNS. Other XOS/HiOS versions vary; Settings search is used automatically if menu walking misses."
     },
     {
       "id": "motorola",
@@ -296,6 +299,10 @@
       "skin": "EMUI / MagicOS",
       "androidVersions": "9-16",
       "path": ["Settings", "More connections", "Private DNS"],
+      "altPaths": [
+        ["Settings", "Wireless & networks", "More", "Private DNS"],
+        ["Settings", "Wireless & networks", "Private DNS"]
+      ],
       "intents": [
         "android.settings.PRIVATE_DNS_SETTINGS",
         "android.settings.WIRELESS_SETTINGS",
@@ -316,7 +323,7 @@
     {
       "id": "other",
       "displayName": "Android Phone",
-      "manufacturers": ["nokia", "hmd", "sony", "asus", "lenovo", "zte", "nubia", "lg", "tcl", "sharp"],
+      "manufacturers": ["nokia", "hmd", "sony", "asus", "lenovo", "zte", "nubia", "lg", "tcl", "sharp", "meizu", "htc", "fairphone", "blackview", "ulefone", "doogee", "alcatel", "lava", "micromax", "cubot"],
       "skin": "Stock / OEM Android",
       "androidVersions": "9-16",
       "path": ["Settings", "Network & internet", "Private DNS"],

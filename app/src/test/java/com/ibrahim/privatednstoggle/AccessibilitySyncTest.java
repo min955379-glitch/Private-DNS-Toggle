@@ -32,6 +32,10 @@ public class AccessibilitySyncTest {
                 DnsAccessibilityService.SETTINGS_PACKAGES, xmlPkgs);
         assertTrue(xmlPkgs.contains("com.tecno.settings"));
         assertTrue(xmlPkgs.contains("com.itel.settings"));
+        assertTrue(xmlPkgs.contains("com.oplus.settings"));
+        assertTrue(xmlPkgs.contains("com.oplus.wirelesssettings"));
+        assertTrue(xmlPkgs.contains("com.coloros.wirelesssettings"));
+        assertTrue(xmlPkgs.contains("com.transsion.settings.intelligence"));
         assertTrue(xmlPkgs.contains("com.android.settings.intelligence"));
     }
 
@@ -45,6 +49,8 @@ public class AccessibilitySyncTest {
         assertTrue(manifest.contains("android.permission.ACCESS_NETWORK_STATE"));
         assertTrue(manifest.contains("com.tecno.settings"));
         assertTrue(manifest.contains("com.itel.settings"));
+        assertTrue(manifest.contains("com.oplus.settings"));
+        assertTrue(manifest.contains("com.oplus.wirelesssettings"));
         assertTrue(manifest.contains("UpdateInstallReceiver"));
         assertTrue(manifest.contains("UpdateJobService"));
         assertTrue(manifest.contains("android.permission.BIND_JOB_SERVICE"));
