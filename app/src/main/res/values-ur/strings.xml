@@ -139,6 +139,12 @@
     <string name="footer_version">ورژن %1$s · GitHub سورس (HTTPS)</string>
 
     <string name="update_checking">اپڈیٹ چیک ہو رہی ہے…</string>
+    <string name="update_auto_toggle">خودکار اپڈیٹ (پس منظر میں)</string>
+    <string name="update_auto_desc">ہر 12 گھنٹے بعد اور ایپ کھلنے پر خودبخود چیک، SHA-256 و سائننگ کی جانچ اور انسٹال کرتا ہے (پہلی بار یا کچھ فونز پر اینڈرائیڈ 1 ٹیپ مانگ سکتا ہے)۔</string>
+    <string name="update_auto_enabled_toast">خودکار اپڈیٹ آن ہو گئی۔</string>
+    <string name="update_auto_disabled_toast">خودکار اپڈیٹ آف ہو گئی۔</string>
+    <string name="update_auto_downloading">نیا ورژن v%1$s مل گیا — خودبخود ڈاؤن لوڈ ہو رہا ہے…</string>
+    <string name="update_auto_ready_tap">اپڈیٹ v%1$s تصدیق شدہ اور انسٹال کے لیے تیار ہے۔</string>
     <string name="update_busy">اپڈیٹ چیک یا ڈاؤن لوڈ پہلے سے جاری ہے۔</string>
     <string name="update_up_to_date">آپ کے پاس تازہ ترین ورژن ہے۔</string>
     <string name="update_check_failed">اپڈیٹ چیک نہیں ہو سکی۔ انٹرنیٹ چیک کریں۔</string>

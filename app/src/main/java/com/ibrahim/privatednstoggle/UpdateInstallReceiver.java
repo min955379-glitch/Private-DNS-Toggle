@@ -9,7 +9,9 @@ import android.widget.Toast;
 
 /** Receives PackageInstaller session status callbacks for self-updates.
  *  When Android requires confirmation (first install or system policy),
- *  STATUS_PENDING_USER_ACTION supplies the exact confirmation Intent. */
+ *  launches the confirmation dialog immediately if the app is open, or
+ *  records KEY_PENDING_USER_CONFIRM so MainActivity.onResume() completes it
+ *  automatically next time the user opens the app (no notification permission needed). */
 public class UpdateInstallReceiver extends BroadcastReceiver {
 
     @Override
@@ -23,15 +25,29 @@ public class UpdateInstallReceiver extends BroadcastReceiver {
             Intent confirm = Build.VERSION.SDK_INT >= 33
                     ? intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent.class)
                     : intent.getParcelableExtra(Intent.EXTRA_INTENT);
-            if (confirm != null) {
-                confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                try {
-                    context.startActivity(confirm);
-                } catch (Exception e) {
-                    saveAndToast(context,
-                            context.getString(R.string.update_install_failed,
-                                    "cannot open installer prompt"));
-                }
+            if (confirm == null) {
+                saveAndToast(context,
+                        context.getString(R.string.update_install_failed,
+                                "missing confirmation intent"));
+                return;
+            }
+            // Background launches are blocked on Android 10+; defer safely to onResume().
+            if (!MainActivity.isForeground()) {
+                Prefs.get(context).edit()
+                        .putBoolean(Prefs.KEY_PENDING_USER_CONFIRM, true)
+                        .apply();
+                return;
+            }
+            confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try {
+                context.startActivity(confirm);
+                Prefs.get(context).edit()
+                        .remove(Prefs.KEY_PENDING_USER_CONFIRM)
+                        .apply();
+            } catch (Exception e) {
+                Prefs.get(context).edit()
+                        .putBoolean(Prefs.KEY_PENDING_USER_CONFIRM, true)
+                        .apply();
             }
             return;
         }
@@ -39,14 +55,23 @@ public class UpdateInstallReceiver extends BroadcastReceiver {
             Prefs.get(context).edit()
                     .remove(Prefs.KEY_UPDATE_ERROR)
                     .remove(Prefs.KEY_PENDING_INSTALL_SHA)
+                    .remove(Prefs.KEY_PENDING_INSTALL_NAME)
+                    .remove(Prefs.KEY_PENDING_INSTALL_CODE)
+                    .remove(Prefs.KEY_PENDING_USER_CONFIRM)
                     .apply();
             return;
         }
         if (status == PackageInstaller.STATUS_FAILURE_ABORTED) {
+            Prefs.get(context).edit()
+                    .remove(Prefs.KEY_PENDING_USER_CONFIRM)
+                    .apply();
             saveAndToast(context, context.getString(R.string.update_cancelled));
             return;
         }
         String msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
+        Prefs.get(context).edit()
+                .remove(Prefs.KEY_PENDING_USER_CONFIRM)
+                .apply();
         if (status == PackageInstaller.STATUS_FAILURE_INCOMPATIBLE) {
             saveAndToast(context, context.getString(R.string.update_cert_mismatch));
         } else if (status == PackageInstaller.STATUS_FAILURE_STORAGE) {

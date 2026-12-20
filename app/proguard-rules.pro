@@ -5,6 +5,7 @@
 -keep class com.ibrahim.privatednstoggle.DnsWidget { *; }
 -keep class com.ibrahim.privatednstoggle.UpdateFileProvider { *; }
 -keep class com.ibrahim.privatednstoggle.UpdateInstallReceiver { *; }
+-keep class com.ibrahim.privatednstoggle.UpdateJobService { *; }
 -keep class com.ibrahim.privatednstoggle.PackageReplacedReceiver { *; }
 -keep class com.ibrahim.privatednstoggle.MainActivity { *; }
 -keep class com.ibrahim.privatednstoggle.ToggleActivity { *; }

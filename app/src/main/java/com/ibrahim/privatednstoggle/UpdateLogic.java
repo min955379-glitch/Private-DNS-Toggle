@@ -39,6 +39,20 @@ public final class UpdateLogic {
         return remoteCode > currentCode;
     }
 
+    /** True when the updater should silently download & hand off to PackageInstaller
+     *  without asking the user to tap "Update now". */
+    public static boolean shouldAutoInstall(boolean autoUpdateEnabled,
+                                            boolean canRequestInstalls,
+                                            boolean certMatches) {
+        return autoUpdateEnabled && canRequestInstalls && certMatches;
+    }
+
+    /** True when enough time has passed since the previous automatic check. */
+    public static boolean isAutoCheckDue(long lastCheckMs, long nowMs, long cooldownMs) {
+        if (lastCheckMs <= 0L || nowMs < lastCheckMs) return true;
+        return (nowMs - lastCheckMs) >= cooldownMs;
+    }
+
     public static boolean isHttpsUrl(String url) {
         if (url == null) return false;
         String u = url.trim().toLowerCase(Locale.ROOT);

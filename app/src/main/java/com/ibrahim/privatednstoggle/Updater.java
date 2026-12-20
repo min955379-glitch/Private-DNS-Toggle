@@ -34,12 +34,13 @@ import java.security.MessageDigest;
 import java.util.Locale;
 
 /** Self-updater powered by GitHub Releases (latest.json + direct .apk asset):
+ *  - Auto-update ON by default: checks on launch (1h cooldown) AND every 12h
+ *    via JobScheduler (UpdateJobService), downloads, verifies SHA-256 + signing
+ *    key, and invokes PackageInstaller (USER_ACTION_NOT_REQUIRED on Android 12+).
+ *  - Manual check button always available at the bottom of MainActivity.
  *  - HTTPS only with strict redirect cap (no HTTP downgrade)
  *  - Streamed download to disk with resume (HTTP Range), retries, progress bar
- *  - org.json parsing, SHA-256 verification, and signing-key match check
- *  - PackageInstaller Session API with USER_ACTION_NOT_REQUIRED on Android 12+
- *    (falls back to ACTION_VIEW only if PackageInstaller cannot start)
- *  - Survives "Install unknown apps" permission trip via onResume(). */
+ *  - Survives "Install unknown apps" trip and background deferral via onResume(). */
 public final class Updater {
     private Updater() {}
 
@@ -48,9 +49,10 @@ public final class Updater {
     public static final String LATEST_JSON_URL =
             "https://github.com/min955379-glitch/Private-DNS-Toggle/releases/latest/download/latest.json";
 
+    public enum BgResult { DONE, RETRY_LATER }
+
     private static final int TIMEOUT_MS = 15_000;
-    private static final long AUTO_CHECK_COOLDOWN_MS = 6L * 60L * 60L * 1000L;
-    private static final String KEY_LAST_CHECK_AT = "last_update_check_at";
+    private static final long AUTO_CHECK_COOLDOWN_MS = 60L * 60L * 1000L; // 1 hour
 
     private static volatile boolean checking;
     private static volatile boolean downloading;
@@ -58,13 +60,17 @@ public final class Updater {
 
     public static void check(Activity activity, boolean manual) {
         if (activity == null || activity.isFinishing()) return;
+        boolean autoEnabled = Prefs.autoUpdateEnabled(activity);
+        if (!manual && !autoEnabled) return;
         if (checking || downloading) {
             if (manual) toast(activity, activity.getString(R.string.update_busy));
             return;
         }
         long now = System.currentTimeMillis();
-        long last = Prefs.get(activity).getLong(KEY_LAST_CHECK_AT, 0L);
-        if (!manual && now - last < AUTO_CHECK_COOLDOWN_MS) return;
+        long last = Prefs.get(activity).getLong(Prefs.KEY_LAST_CHECK_AT, 0L);
+        if (!manual && !UpdateLogic.isAutoCheckDue(last, now, AUTO_CHECK_COOLDOWN_MS)) {
+            return;
+        }
 
         checking = true;
         final WeakReference<Activity> ref = new WeakReference<>(activity);
@@ -81,7 +87,9 @@ public final class Updater {
                 if (info == null) {
                     err = app.getString(R.string.update_bad_manifest);
                 } else {
-                    Prefs.get(app).edit().putLong(KEY_LAST_CHECK_AT, System.currentTimeMillis()).apply();
+                    Prefs.get(app).edit()
+                            .putLong(Prefs.KEY_LAST_CHECK_AT, System.currentTimeMillis())
+                            .apply();
                     if (UpdateLogic.isNewer(info.versionCode, current)) {
                         found = info;
                     }
@@ -95,7 +103,13 @@ public final class Updater {
             final String error = err;
             runOnUi(ref, a -> {
                 if (info != null) {
-                    showUpdateDialog(a, info);
+                    if (!manual && UpdateLogic.shouldAutoInstall(
+                            Prefs.autoUpdateEnabled(a), canRequestInstalls(a), true)) {
+                        toast(a, a.getString(R.string.update_auto_downloading, info.versionName));
+                        downloadAndInstall(a, info, true);
+                    } else {
+                        showUpdateDialog(a, info);
+                    }
                 } else if (manual) {
                     if (error != null) toast(a, error);
                     else toast(a, a.getString(R.string.update_up_to_date));
@@ -104,33 +118,117 @@ public final class Updater {
         }, "pdt-update-check").start();
     }
 
-    /** Called from MainActivity.onResume(): if the user just allowed "Install
-     *  unknown apps" and a verified APK is waiting in cache, resume install. */
+    /** Called by UpdateJobService every 12h when Auto-update is ON.
+     *  Downloads & verifies the APK in the background and commits PackageInstaller
+     *  immediately; if Android requires user confirmation while closed, defers
+     *  cleanly to MainActivity.onResume() via KEY_PENDING_USER_CONFIRM. */
+    public static BgResult checkAndAutoUpdateInBackground(Context app) {
+        if (app == null || !Prefs.autoUpdateEnabled(app)) return BgResult.DONE;
+        if (checking || downloading) return BgResult.DONE;
+
+        checking = true;
+        UpdateLogic.VersionInfo info = null;
+        try {
+            String json = fetchString(LATEST_JSON_URL);
+            UpdateLogic.VersionInfo parsed = UpdateLogic.parseVersionJson(json);
+            if (parsed == null) return BgResult.DONE;
+            Prefs.get(app).edit()
+                    .putLong(Prefs.KEY_LAST_CHECK_AT, System.currentTimeMillis())
+                    .apply();
+            int current = currentVersionCode(app);
+            if (UpdateLogic.isNewer(parsed.versionCode, current)) {
+                info = parsed;
+            }
+        } catch (Exception e) {
+            return BgResult.RETRY_LATER;
+        } finally {
+            checking = false;
+        }
+        if (info == null) return BgResult.DONE;
+
+        File apk = apkFile(app);
+        int savedCode = Prefs.get(app).getInt(Prefs.KEY_PENDING_INSTALL_CODE, 0);
+        String savedSha = Prefs.get(app).getString(Prefs.KEY_PENDING_INSTALL_SHA, "");
+        boolean alreadyReady = apk.exists()
+                && savedCode == info.versionCode
+                && UpdateLogic.verifySha256Hex(fileSha256(apk), info.sha256)
+                && savedSha.equalsIgnoreCase(info.sha256);
+
+        if (!alreadyReady) {
+            String err = downloadAndVerify(app, info, null);
+            if (err != null) {
+                return err.equals(app.getString(R.string.update_download_failed))
+                        ? BgResult.RETRY_LATER : BgResult.DONE;
+            }
+        }
+
+        if (!verifySameSigner(app, apk)) {
+            Prefs.get(app).edit()
+                    .putString(Prefs.KEY_UPDATE_ERROR,
+                            app.getString(R.string.update_cert_mismatch))
+                    .apply();
+            return BgResult.DONE;
+        }
+
+        Prefs.get(app).edit()
+                .putString(Prefs.KEY_PENDING_INSTALL_SHA, info.sha256)
+                .putString(Prefs.KEY_PENDING_INSTALL_NAME, info.versionName)
+                .putInt(Prefs.KEY_PENDING_INSTALL_CODE, info.versionCode)
+                .apply();
+
+        if (!canRequestInstalls(app)) {
+            Prefs.get(app).edit()
+                    .putBoolean(Prefs.KEY_PENDING_USER_CONFIRM, true)
+                    .apply();
+            return BgResult.DONE;
+        }
+
+        if (UpdateLogic.shouldAutoInstall(true, true, true)) {
+            boolean started = installViaPackageInstaller(app, apk, info.versionName, false);
+            if (!started) {
+                Prefs.get(app).edit()
+                        .putBoolean(Prefs.KEY_PENDING_USER_CONFIRM, true)
+                        .apply();
+            }
+        }
+        return BgResult.DONE;
+    }
+
+    /** Called from MainActivity.onResume(): finishes any pending verified install
+     *  after returning from "Install unknown apps" or after a background download
+     *  waited for foreground confirmation. */
     public static void resumePendingInstallIfReady(Activity activity) {
         if (activity == null || activity.isFinishing()) return;
         String pendingSha = Prefs.get(activity).getString(Prefs.KEY_PENDING_INSTALL_SHA, "");
         String pendingName = Prefs.get(activity).getString(Prefs.KEY_PENDING_INSTALL_NAME, "");
+        boolean waitingConfirm = Prefs.get(activity).getBoolean(Prefs.KEY_PENDING_USER_CONFIRM, false);
         if (pendingSha.isEmpty()) return;
-        if (!canRequestInstalls(activity)) return;
 
         File apk = apkFile(activity);
         if (!apk.exists()) {
             clearPendingInstall(activity);
             return;
         }
-        try (FileInputStream in = new FileInputStream(apk)) {
-            if (!UpdateLogic.verifySha256Hex(UpdateLogic.sha256Hex(in), pendingSha)) {
-                apk.delete();
-                clearPendingInstall(activity);
-                return;
-            }
-        } catch (IOException e) {
+        if (!UpdateLogic.verifySha256Hex(fileSha256(apk), pendingSha)) {
+            apk.delete();
+            clearPendingInstall(activity);
             return;
         }
         if (!verifySameSigner(activity, apk)) {
             clearPendingInstall(activity);
             showCertMismatchDialog(activity, pendingName);
             return;
+        }
+        if (!canRequestInstalls(activity)) {
+            if (waitingConfirm) {
+                // Only clear the confirm flag so we do not loop opening Settings.
+                Prefs.get(activity).edit().remove(Prefs.KEY_PENDING_USER_CONFIRM).apply();
+                toast(activity, activity.getString(R.string.update_allow_install));
+            }
+            return;
+        }
+        if (waitingConfirm) {
+            toast(activity, activity.getString(R.string.update_auto_ready_tap, pendingName));
         }
         clearPendingInstall(activity);
         installApk(activity, apk, pendingName);
@@ -150,7 +248,7 @@ public final class Updater {
                 .setTitle(R.string.update_title)
                 .setMessage(msg)
                 .setPositiveButton(R.string.update_now,
-                        (d, w) -> downloadAndInstall(a, info))
+                        (d, w) -> downloadAndInstall(a, info, false))
                 .setNeutralButton(R.string.update_open_page,
                         (d, w) -> DnsController.openUrl(a, RELEASES_PAGE_URL))
                 .setNegativeButton(R.string.update_later, null)
@@ -158,121 +256,84 @@ public final class Updater {
     }
 
     private static void downloadAndInstall(Activity activity,
-                                           UpdateLogic.VersionInfo info) {
+                                           UpdateLogic.VersionInfo info,
+                                           boolean silentMode) {
         if (downloading) return;
         File dir = new File(activity.getCacheDir(), "updates");
         if (!dir.exists() && !dir.mkdirs()) {
-            toast(activity, activity.getString(R.string.update_no_space));
+            if (!silentMode) toast(activity, activity.getString(R.string.update_no_space));
             return;
         }
         long need = info.sizeBytes > 0 ? info.sizeBytes * 2L + 2_000_000L : 20_000_000L;
         if (availableBytes(dir) < need) {
-            toast(activity, activity.getString(R.string.update_no_space));
+            if (!silentMode) toast(activity, activity.getString(R.string.update_no_space));
             return;
         }
-
-        downloading = true;
-        cancelRequested = false;
-
-        int pad = dp(activity, 20);
-        LinearLayout box = new LinearLayout(activity);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(pad, pad, pad, pad / 2);
-
-        TextView statusTv = new TextView(activity);
-        statusTv.setText(activity.getString(R.string.update_downloading_pct, 0));
-        statusTv.setTextSize(15);
-        box.addView(statusTv);
-
-        ProgressBar bar = new ProgressBar(activity, null,
-                android.R.attr.progressBarStyleHorizontal);
-        bar.setMax(100);
-        bar.setIndeterminate(info.sizeBytes <= 0);
-        LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT);
-        barLp.topMargin = dp(activity, 12);
-        box.addView(bar, barLp);
-
-        final AlertDialog progressDialog = new AlertDialog.Builder(activity)
-                .setTitle(R.string.update_downloading_title)
-                .setView(box)
-                .setCancelable(false)
-                .setNegativeButton(R.string.cancel, (d, w) -> cancelRequested = true)
-                .create();
-        progressDialog.show();
 
         final WeakReference<Activity> ref = new WeakReference<>(activity);
         final Context app = activity.getApplicationContext();
 
-        new Thread(() -> {
-            File part = new File(dir, UpdateFileProvider.APK_NAME + ".part");
-            File target = apkFile(app);
-            String err = null;
-            boolean ok = false;
-            try {
-                // Retry up to 2 times with HTTP Range resume.
-                IOException lastIo = null;
-                for (int attempt = 1; attempt <= 2; attempt++) {
-                    try {
-                        streamDownloadWithResume(info.apkUrl, part, info.sizeBytes,
-                                (done, total) -> runOnUi(ref, a -> {
-                                    if (total > 0) {
-                                        int pct = (int) Math.min(100, (done * 100L) / total);
-                                        bar.setIndeterminate(false);
-                                        bar.setProgress(pct);
-                                        statusTv.setText(a.getString(
-                                                R.string.update_downloading_pct, pct));
-                                    } else {
-                                        bar.setIndeterminate(true);
-                                        statusTv.setText(a.getString(
-                                                R.string.update_downloading_kb, done / 1024L));
-                                    }
-                                }));
-                        lastIo = null;
-                        break;
-                    } catch (IOException e) {
-                        lastIo = e;
-                        if (cancelRequested) break;
-                        if (attempt < 2) {
-                            try { Thread.sleep(1000L); } catch (InterruptedException ignored) {}
-                        }
-                    }
-                }
-                if (cancelRequested) {
-                    part.delete();
-                    err = app.getString(R.string.update_cancelled);
-                } else if (lastIo != null) {
-                    err = app.getString(R.string.update_download_failed);
-                } else {
-                    String actualSha;
-                    try (FileInputStream fis = new FileInputStream(part)) {
-                        actualSha = UpdateLogic.sha256Hex(fis);
-                    }
-                    if (!UpdateLogic.verifySha256Hex(actualSha, info.sha256)) {
-                        part.delete();
-                        err = app.getString(R.string.update_bad_hash);
-                    } else {
-                        if (target.exists()) target.delete();
-                        if (!part.renameTo(target)) {
-                            copyFile(part, target);
-                            part.delete();
-                        }
-                        ok = true;
-                    }
-                }
-            } catch (Exception e) {
-                err = app.getString(R.string.update_download_failed);
-            } finally {
-                downloading = false;
-            }
+        final AlertDialog progressDialog;
+        final ProgressBar bar;
+        final TextView statusTv;
 
-            final boolean success = ok;
-            final String error = err;
+        if (!silentMode) {
+            int pad = dp(activity, 20);
+            LinearLayout box = new LinearLayout(activity);
+            box.setOrientation(LinearLayout.VERTICAL);
+            box.setPadding(pad, pad, pad, pad / 2);
+
+            statusTv = new TextView(activity);
+            statusTv.setText(activity.getString(R.string.update_downloading_pct, 0));
+            statusTv.setTextSize(15);
+            box.addView(statusTv);
+
+            bar = new ProgressBar(activity, null,
+                    android.R.attr.progressBarStyleHorizontal);
+            bar.setMax(100);
+            bar.setIndeterminate(info.sizeBytes <= 0);
+            LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            barLp.topMargin = dp(activity, 12);
+            box.addView(bar, barLp);
+
+            progressDialog = new AlertDialog.Builder(activity)
+                    .setTitle(R.string.update_downloading_title)
+                    .setView(box)
+                    .setCancelable(false)
+                    .setNegativeButton(R.string.cancel, (d, w) -> cancelRequested = true)
+                    .create();
+            progressDialog.show();
+        } else {
+            progressDialog = null;
+            bar = null;
+            statusTv = null;
+        }
+
+        new Thread(() -> {
+            ProgressCb cb = (bar == null || statusTv == null) ? null
+                    : (done, total) -> runOnUi(ref, a -> {
+                        if (total > 0) {
+                            int pct = (int) Math.min(100, (done * 100L) / total);
+                            bar.setIndeterminate(false);
+                            bar.setProgress(pct);
+                            statusTv.setText(a.getString(
+                                    R.string.update_downloading_pct, pct));
+                        } else {
+                            bar.setIndeterminate(true);
+                            statusTv.setText(a.getString(
+                                    R.string.update_downloading_kb, done / 1024L));
+                        }
+                    });
+            String err = downloadAndVerify(app, info, cb);
+            File target = apkFile(app);
             runOnUi(ref, a -> {
-                try { progressDialog.dismiss(); } catch (Exception ignored) {}
-                if (!success) {
-                    if (error != null) toast(a, error);
+                if (progressDialog != null) {
+                    try { progressDialog.dismiss(); } catch (Exception ignored) {}
+                }
+                if (err != null) {
+                    if (!silentMode) toast(a, err);
                     return;
                 }
                 if (!verifySameSigner(a, target)) {
@@ -297,6 +358,65 @@ public final class Updater {
                 installApk(a, target, info.versionName);
             });
         }, "pdt-update-dl").start();
+    }
+
+    /** Shared download + SHA-256 verification helper used by foreground UI and
+     *  background JobScheduler. Returns null on success or an error message. */
+    private static String downloadAndVerify(Context app,
+                                            UpdateLogic.VersionInfo info,
+                                            ProgressCb cb) {
+        if (downloading) return app.getString(R.string.update_busy);
+        File dir = new File(app.getCacheDir(), "updates");
+        if (!dir.exists() && !dir.mkdirs()) {
+            return app.getString(R.string.update_no_space);
+        }
+        long need = info.sizeBytes > 0 ? info.sizeBytes * 2L + 2_000_000L : 20_000_000L;
+        if (availableBytes(dir) < need) {
+            return app.getString(R.string.update_no_space);
+        }
+
+        downloading = true;
+        cancelRequested = false;
+        File part = new File(dir, UpdateFileProvider.APK_NAME + ".part");
+        File target = apkFile(app);
+        try {
+            IOException lastIo = null;
+            for (int attempt = 1; attempt <= 2; attempt++) {
+                try {
+                    streamDownloadWithResume(info.apkUrl, part, info.sizeBytes, cb);
+                    lastIo = null;
+                    break;
+                } catch (IOException e) {
+                    lastIo = e;
+                    if (cancelRequested) break;
+                    if (attempt < 2) {
+                        try { Thread.sleep(1000L); } catch (InterruptedException ignored) {}
+                    }
+                }
+            }
+            if (cancelRequested) {
+                part.delete();
+                return app.getString(R.string.update_cancelled);
+            }
+            if (lastIo != null) {
+                return app.getString(R.string.update_download_failed);
+            }
+            String actualSha = fileSha256(part);
+            if (!UpdateLogic.verifySha256Hex(actualSha, info.sha256)) {
+                part.delete();
+                return app.getString(R.string.update_bad_hash);
+            }
+            if (target.exists()) target.delete();
+            if (!part.renameTo(target)) {
+                copyFile(part, target);
+                part.delete();
+            }
+            return null;
+        } catch (Exception e) {
+            return app.getString(R.string.update_download_failed);
+        } finally {
+            downloading = false;
+        }
     }
 
     private interface ProgressCb { void onProgress(long done, long total); }
@@ -409,7 +529,7 @@ public final class Updater {
     }
 
     private static void installApk(Activity a, File apk, String versionName) {
-        if (installViaPackageInstaller(a, apk, versionName)) return;
+        if (installViaPackageInstaller(a, apk, versionName, true)) return;
         // Fallback: ACTION_VIEW via UpdateFileProvider.
         try {
             Uri uri = Uri.parse("content://" + a.getPackageName()
@@ -425,7 +545,8 @@ public final class Updater {
     }
 
     private static boolean installViaPackageInstaller(Context c, File apk,
-                                                      String versionName) {
+                                                      String versionName,
+                                                      boolean showToast) {
         PackageInstaller.Session session = null;
         try {
             PackageInstaller installer = c.getPackageManager().getPackageInstaller();
@@ -452,13 +573,21 @@ public final class Updater {
             PendingIntent pi = PendingIntent.getBroadcast(
                     c, sessionId, cbIntent, flags);
             session.commit(pi.getIntentSender());
-            toast(c, c.getString(R.string.update_installing, versionName));
+            if (showToast) toast(c, c.getString(R.string.update_installing, versionName));
             return true;
         } catch (Exception e) {
             if (session != null) {
                 try { session.abandon(); } catch (Exception ignored) {}
             }
             return false;
+        }
+    }
+
+    private static String fileSha256(File f) {
+        try (FileInputStream in = new FileInputStream(f)) {
+            return UpdateLogic.sha256Hex(in);
+        } catch (IOException e) {
+            return "";
         }
     }
 
@@ -549,6 +678,7 @@ public final class Updater {
                 .remove(Prefs.KEY_PENDING_INSTALL_SHA)
                 .remove(Prefs.KEY_PENDING_INSTALL_NAME)
                 .remove(Prefs.KEY_PENDING_INSTALL_CODE)
+                .remove(Prefs.KEY_PENDING_USER_CONFIRM)
                 .apply();
     }
 

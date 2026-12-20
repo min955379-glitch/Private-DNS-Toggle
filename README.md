@@ -21,7 +21,7 @@ https://github.com/min955379-glitch/Private-DNS-Toggle/releases/latest
 - **Turn ON, Automatic, Turn OFF, and Test my DNS** (checks active Private DNS, DNS lookup speed, port 853 reachability, and VPN status).
 - **Your phone card** — detects your brand/model, menu path, ADB tip, and battery-saver keep-alive guide.
 - **Safety warnings** — Android 8 or older, VPN active, work profile / MDM / parental-control lock.
-- **Built-in self-updater** (bottom of screen) — downloads direct `.apk` from GitHub Releases (`latest.json`), shows live progress, supports resume/retry, verifies SHA-256 and signing key, uses Android `PackageInstaller` (`USER_ACTION_NOT_REQUIRED` on Android 12+).
+- **Auto-updating self-updater** (default **ON**, toggle at bottom of screen) — checks on launch (1h cooldown) and every 12 hours via built-in `JobScheduler`, downloads direct `.apk` from GitHub Releases (`latest.json`), verifies SHA-256 and signing key, installs via `PackageInstaller` (`USER_ACTION_NOT_REQUIRED` on Android 12+), and reschedules itself after every update. *(Manual "Check for updates" button stays at the bottom too.)*
 - **Home-screen widget** (`3×1`, ON / OFF buttons, 48dp touch targets).
 - **Flat dark & light themes** + **English & Urdu (RTL)** + **Android 15/16 edge-to-edge** + large-font safe buttons.
 
@@ -69,7 +69,7 @@ https://github.com/min955379-glitch/Private-DNS-Toggle/releases/latest
 
 Workflow templates are stored in `docs/workflows/ci.yml` and `docs/workflows/release.yml` (copy them into `.github/workflows/` on GitHub.com — see [Signing Key & Release Guide](docs/SIGNING_KEY_GUIDE.md) Step 0). Once enabled:
 - Every push runs unit tests, Android Lint, and APK builds on GitHub Actions.
-- Tagging `vX.Y.Z` triggers the signed release build and publishes `PrivateDnsToggle.apk` + `latest.json` to GitHub Releases.
+- Merging a version bump in `app/build.gradle` into `main` (or pushing a `v*` tag / running manually) automatically builds, signs, and publishes `PrivateDnsToggle.apk` + `latest.json` to GitHub Releases.
 
 Local build (requires JDK 17 + Android SDK 35):
 ```bash
