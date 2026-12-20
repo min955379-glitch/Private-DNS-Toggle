@@ -117,6 +117,7 @@ public class DnsAccessibilityService extends AccessibilityService {
     private boolean saveClicked;
     private boolean dumpedOnce;
     private boolean stoppedThisRun;
+    private boolean openedRootSettings;
     private long runStartedAt;
     private final Set<String> visitedNav = new HashSet<>();
     private HostWriteLogic.StepSession writeSession;
@@ -188,6 +189,7 @@ public class DnsAccessibilityService extends AccessibilityService {
             saveClicked = false;
             dumpedOnce = false;
             stoppedThisRun = false;
+            openedRootSettings = false;
             visitedNav.clear();
             writeSession = null;
             writeTickScheduledAt = 0;
@@ -354,6 +356,20 @@ public class DnsAccessibilityService extends AccessibilityService {
 
         // Priority 7: Scroll down to reveal hidden rows.
         if (navScrolls < 4) {
+            // Dead-end WIRELESS_SETTINGS subpage recovery (e.g. legacy Android 10
+            // stub pages with no Private DNS, no nav row, and no Search button):
+            // jump back to root Settings once instead of scrolling endlessly.
+            if (!openedRootSettings && navScrolls >= 2 && searchStage == 0) {
+                openedRootSettings = true;
+                navScrolls = 0;
+                visitedNav.clear();
+                DebugLog.add(this, "dead-end subpage detected; opening root Settings");
+                lastActionAt = System.currentTimeMillis();
+                navRetryAfter = lastActionAt + 350;
+                DnsController.openRootSettings(this);
+                scheduleTick(300);
+                return;
+            }
             navScrolls++;
             DebugLog.add(this, "scroll screen #" + navScrolls);
             lastActionAt = System.currentTimeMillis();
@@ -362,6 +378,18 @@ public class DnsAccessibilityService extends AccessibilityService {
                 swipeScreen(0.75f, 0.30f);
             }
             scheduleTick(260);
+            return;
+        }
+
+        if (!openedRootSettings) {
+            openedRootSettings = true;
+            navScrolls = 0;
+            visitedNav.clear();
+            DebugLog.add(this, "retrying from root Settings");
+            lastActionAt = System.currentTimeMillis();
+            navRetryAfter = lastActionAt + 350;
+            DnsController.openRootSettings(this);
+            scheduleTick(300);
             return;
         }
 
@@ -709,11 +737,39 @@ public class DnsAccessibilityService extends AccessibilityService {
         field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
     }
 
+    private boolean isClickableSettingsRow(AccessibilityNodeInfo n) {
+        if (n == null) return false;
+        AccessibilityNodeInfo cur = n;
+        for (int depth = 0; depth < 4 && cur != null; depth++) {
+            CharSequence clsCs = cur.getClassName();
+            String cls = clsCs == null ? "" : clsCs.toString().toLowerCase(Locale.ROOT);
+            String rawId = cur.getViewIdResourceName();
+            String id = "";
+            if (rawId != null) {
+                int slash = rawId.lastIndexOf('/');
+                id = (slash >= 0 ? rawId.substring(slash + 1) : rawId).toLowerCase(Locale.ROOT);
+            }
+            if (cls.contains("toolbar") || cls.contains("actionbar")
+                    || id.contains("toolbar") || id.contains("action_bar")
+                    || id.equals("collapsing_toolbar")) {
+                return false;
+            }
+            cur = cur.getParent();
+        }
+        cur = n;
+        for (int depth = 0; depth < 6 && cur != null; depth++) {
+            if (cur.isClickable()) return true;
+            cur = cur.getParent();
+        }
+        return false;
+    }
+
     private AccessibilityNodeInfo walkPrivateDnsRow(AccessibilityNodeInfo n) {
         if (n == null) return null;
         if (!n.isEditable()
                 && !SettingsLabels.isSearchViewId(n.getViewIdResourceName())
-                && SettingsLabels.isPrivateDnsRow(labelOf(n))) {
+                && SettingsLabels.isPrivateDnsRow(labelOf(n))
+                && isClickableSettingsRow(n)) {
             return n;
         }
         for (int i = 0; i < n.getChildCount(); i++) {
@@ -754,7 +810,8 @@ public class DnsAccessibilityService extends AccessibilityService {
     private AccessibilityNodeInfo walkExactNav(AccessibilityNodeInfo n, String normTarget) {
         if (n == null) return null;
         String lbl = SettingsLabels.normalize(labelOf(n));
-        if (!n.isEditable() && lbl.equals(normTarget) && !visitedNav.contains(lbl)) {
+        if (!n.isEditable() && lbl.equals(normTarget) && !visitedNav.contains(lbl)
+                && isClickableSettingsRow(n)) {
             return n;
         }
         for (int i = 0; i < n.getChildCount(); i++) {
@@ -769,7 +826,8 @@ public class DnsAccessibilityService extends AccessibilityService {
         String raw = labelOf(n);
         String lbl = SettingsLabels.normalize(raw);
         if (!n.isEditable() && !visitedNav.contains(normTarget)
-                && !visitedNav.contains(lbl) && lbl.startsWith(normTarget)) {
+                && !visitedNav.contains(lbl) && lbl.startsWith(normTarget)
+                && isClickableSettingsRow(n)) {
             String rest = lbl.substring(normTarget.length());
             if (rest.startsWith(",") || rest.startsWith(":") || rest.startsWith(" -")
                     || rest.startsWith(" ·") || rest.startsWith(" —")
@@ -789,7 +847,8 @@ public class DnsAccessibilityService extends AccessibilityService {
         String raw = labelOf(n);
         String lbl = SettingsLabels.normalize(raw);
         if (!n.isEditable() && !lbl.isEmpty() && !visitedNav.contains(lbl)
-                && SettingsLabels.matches(raw, SettingsLabels.Category.NAV)) {
+                && SettingsLabels.matches(raw, SettingsLabels.Category.NAV)
+                && isClickableSettingsRow(n)) {
             return n;
         }
         for (int i = 0; i < n.getChildCount(); i++) {

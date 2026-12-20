@@ -314,6 +314,13 @@ public final class DnsController {
         return false;
     }
 
+    /** Reset straight to the main Settings screen (used when an OEM's
+     *  WIRELESS_SETTINGS opens a dead-end stub page like "Network & internet"
+     *  on Infinix HOT 10 X682B). */
+    public static boolean openRootSettings(Context c) {
+        return tryStartAction(c, c.getPackageManager(), Settings.ACTION_SETTINGS);
+    }
+
     public static void openAccessibilitySettings(Context c) {
         startSimple(c, new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
     }

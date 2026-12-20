@@ -152,4 +152,60 @@ public class OemDialogLayoutsTest {
                 false, true, true, false, 680, 20, 760, 100));
         assertEquals(Boolean.TRUE, DialogLogic.rowSelectedState(row));
     }
+
+    @Test public void infinixHot10ToolbarTitleIsNotClickableRow() {
+        // Exact structure from Infinix HOT 10 (X682B, Android 10) debug dump.
+        DialogLogicTest.Fake root = node(null, null, "android.widget.FrameLayout",
+                false, false, false, false, 0, 0, 720, 1600);
+        DialogLogicTest.Fake title = node("Network & internet", null, "android.widget.TextView",
+                false, false, false, false, 120, 90, 420, 178);
+        root.add(title);
+        assertFalse("Static ActionBar title must never be treated as clickable nav row",
+                DialogLogic.hasClickableAncestor(title));
+
+        DialogLogicTest.Fake row = node(null, null, "android.widget.LinearLayout",
+                true, false, false, false, 0, 220, 720, 340);
+        DialogLogicTest.Fake rowTitle = node("More connections", "android:id/title",
+                "android.widget.TextView", false, false, false, false, 120, 240, 500, 300);
+        row.add(rowTitle);
+        root.add(row);
+        assertTrue("Settings row title inside clickable LinearLayout must pass",
+                DialogLogic.hasClickableAncestor(rowTitle));
+        assertFalse(DialogLogic.isToolbarNode(rowTitle));
+
+        DialogLogicTest.Fake toolbar = node(null, "com.android.settings:id/action_bar",
+                "android.widget.Toolbar", true, false, false, false, 0, 60, 720, 180);
+        DialogLogicTest.Fake tbTitle = node("Network & internet", null,
+                "android.widget.TextView", false, false, false, false, 120, 90, 420, 178);
+        toolbar.add(tbTitle);
+        assertTrue("Title inside Toolbar must be blocked even if Toolbar is clickable",
+                DialogLogic.isToolbarNode(tbTitle));
+    }
+
+    @Test public void infinixNote50SelectPrivateDnsModeDialogMatches() {
+        DialogLogicTest.Fake root = node(null, null, "android.widget.FrameLayout",
+                false, false, false, false, 0, 800, 1080, 2340);
+        root.add(node("Select Private DNS Mode", null, "android.widget.TextView",
+                false, false, false, false, 120, 900, 960, 990));
+        root.add(node("Off", null, "android.widget.RadioButton",
+                true, true, true, false, 60, 1040, 1020, 1180));
+        root.add(node("Automatic", null, "android.widget.RadioButton",
+                true, true, false, false, 60, 1200, 1020, 1340));
+        root.add(node("Private DNS provider hostname", null, "android.widget.RadioButton",
+                true, true, false, false, 60, 1360, 1020, 1520));
+        root.add(node("DNS.adguard.com", null, "android.widget.EditText",
+                true, false, false, true, 60, 1560, 1020, 1680));
+        root.add(node("Cancel", null, "android.widget.Button",
+                true, false, false, false, 60, 1980, 520, 2120));
+        root.add(node("Save", null, "android.widget.Button",
+                true, false, false, false, 560, 1980, 1020, 2120));
+
+        DialogLogic.Dialog d = DialogLogic.detect(
+                Arrays.<DialogLogic.Node>asList(root), 2.75f);
+        assertNotNull(d);
+        assertTrue(d.hasThreeRadios());
+        assertEquals(0, d.checkedIndex());
+        assertEquals("Save", d.save.text());
+        assertEquals("Private DNS provider hostname", d.targetOption(DnsState.Target.ON).text());
+    }
 }

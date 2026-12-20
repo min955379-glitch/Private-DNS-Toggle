@@ -46,6 +46,12 @@ public class PhoneBrandMapTest {
         PhoneBrandMap.BrandProfile inf = map.match("INFINIX", "Infinix");
         assertTrue("Infinix nav must include Other Connection",
                 inf.navLabels.contains("Other Connection"));
+        assertTrue("Infinix nav must include More connections and Multi-Device Connection",
+                inf.navLabels.contains("More connections")
+                && inf.navLabels.contains("Multi-Device Connection"));
+        assertFalse("Infinix intents must skip broken WIRELESS_SETTINGS stub",
+                inf.intents.contains("android.settings.WIRELESS_SETTINGS"));
+        assertEquals("android.settings.SETTINGS", inf.intents.get(1));
         assertTrue("Xiaomi adbNote must mention Security settings",
                 map.match("Xiaomi", "Xiaomi").adbNote.toLowerCase().contains("security"));
     }
