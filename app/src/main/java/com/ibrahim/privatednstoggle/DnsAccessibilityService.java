@@ -72,11 +72,23 @@ public class DnsAccessibilityService extends AccessibilityService {
 
     public static void cancelActive() {
         DnsAccessibilityService svc = instance;
-        if (svc != null) svc.finishRun(null);
+        if (svc != null) svc.finishRun(null, false);
+    }
+
+    /** Launch Private DNS Settings using the bound AccessibilityService
+     *  context when available so Android 14/15 BAL rules never block
+     *  widget-broadcast launches. */
+    static boolean openSettingsOrFallback(android.content.Context c) {
+        DnsAccessibilityService svc = instance;
+        return DnsController.openPrivateDnsSettings(svc != null ? svc : c);
     }
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private long lastActionAt;
+    private long optionRetryAfter;
+    private long writeRetryAfter;
+    private long navRetryAfter;
+    private int saveVerifyCount;
     private int navScrolls;
     private int optionAttempts;
     private int saveSearches;
@@ -142,6 +154,11 @@ public class DnsAccessibilityService extends AccessibilityService {
         long started = p.getLong(Prefs.KEY_PENDING_AT, 0);
         if (started != runStartedAt) {
             runStartedAt = started;
+            lastActionAt = 0;
+            optionRetryAfter = 0;
+            writeRetryAfter = 0;
+            navRetryAfter = 0;
+            saveVerifyCount = 0;
             navScrolls = 0;
             optionAttempts = 0;
             saveSearches = 0;
@@ -164,8 +181,22 @@ public class DnsAccessibilityService extends AccessibilityService {
             return;
         }
         long now = System.currentTimeMillis();
-        if (writeTickScheduledAt > now) return;
-        if (now - lastActionAt < 380) return;
+        if (saveClicked) {
+            String host = p.getString(Prefs.KEY_PENDING_HOST, Prefs.host(this));
+            if (DnsController.readState(this).matchesTarget(target, host)) {
+                DebugLog.add(this, "verified real state matches target=" + target);
+                finishRun(doneMessage(target), true);
+                return;
+            }
+            if (writeTickScheduledAt > now) return;
+            step();
+            return;
+        }
+        boolean windowChanged =
+                event.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED;
+        if (!windowChanged && writeTickScheduledAt > now) return;
+        if (!windowChanged && now - lastActionAt < 60) return;
+        if (windowChanged && now - lastActionAt < 40) return;
         step();
     }
 
@@ -191,7 +222,13 @@ public class DnsAccessibilityService extends AccessibilityService {
 
         if (DnsController.readState(this).matchesTarget(target, host)) {
             DebugLog.add(this, "verified real state matches target=" + target);
-            finishRun(doneMessage(target));
+            finishRun(doneMessage(target), true);
+            return;
+        }
+
+        if (saveClicked) {
+            saveVerifyCount++;
+            scheduleTick(saveVerifyCount <= 10 ? 60 : 250);
             return;
         }
 
@@ -214,9 +251,9 @@ public class DnsAccessibilityService extends AccessibilityService {
             return;
         }
 
-        // Priority 2: If we tapped Save and dialog closed, verify state shortly.
-        if (saveClicked) {
-            scheduleTick(500);
+        long now = System.currentTimeMillis();
+        if (now < navRetryAfter) {
+            scheduleTick(60);
             return;
         }
 
@@ -225,8 +262,9 @@ public class DnsAccessibilityService extends AccessibilityService {
         if (row != null) {
             DebugLog.add(this, "clicking Private DNS row: " + labelOf(row));
             lastActionAt = System.currentTimeMillis();
+            navRetryAfter = lastActionAt + 260;
             clickNodeOrAncestor(row);
-            scheduleTick(600);
+            scheduleTick(120);
             return;
         }
 
@@ -247,7 +285,8 @@ public class DnsAccessibilityService extends AccessibilityService {
                         AccessibilityNodeInfo.ACTION_SET_TEXT, b);
                 searchStage = 2;
                 lastActionAt = System.currentTimeMillis();
-                scheduleTick(700);
+                navRetryAfter = lastActionAt + 260;
+                scheduleTick(220);
                 return;
             }
         }
@@ -260,9 +299,10 @@ public class DnsAccessibilityService extends AccessibilityService {
             visitedNav.add(lbl);
             DebugLog.add(this, "navigating into submenu: " + labelOf(nav));
             lastActionAt = System.currentTimeMillis();
+            navRetryAfter = lastActionAt + 260;
             clickNodeOrAncestor(nav);
             navScrolls = 0;
-            scheduleTick(600);
+            scheduleTick(180);
             return;
         }
 
@@ -272,9 +312,10 @@ public class DnsAccessibilityService extends AccessibilityService {
             if (searchBtn instanceof Wrap) {
                 DebugLog.add(this, "opening Settings search fallback");
                 lastActionAt = System.currentTimeMillis();
+                navRetryAfter = lastActionAt + 260;
                 searchStage = 1;
                 clickNodeOrAncestor(((Wrap) searchBtn).info);
-                scheduleTick(650);
+                scheduleTick(200);
                 return;
             }
         }
@@ -284,10 +325,11 @@ public class DnsAccessibilityService extends AccessibilityService {
             navScrolls++;
             DebugLog.add(this, "scroll screen #" + navScrolls);
             lastActionAt = System.currentTimeMillis();
+            navRetryAfter = lastActionAt + 300;
             if (!scrollFirstScrollable(rawRoots)) {
                 swipeScreen(0.75f, 0.30f);
             }
-            scheduleTick(550);
+            scheduleTick(260);
             return;
         }
 
@@ -297,12 +339,17 @@ public class DnsAccessibilityService extends AccessibilityService {
 
     private void handleDialog(DialogLogic.Dialog d, DnsState.Target target, String host) {
         if (saveClicked) {
-            scheduleTick(500);
+            saveVerifyCount++;
+            scheduleTick(saveVerifyCount <= 10 ? 60 : 250);
             return;
         }
 
         // 1) Make sure the target option (Off / Automatic / Provider) is selected.
         if (!d.targetChecked(target)) {
+            if (System.currentTimeMillis() < optionRetryAfter) {
+                scheduleTick(60);
+                return;
+            }
             if (!DialogLogic.shouldRetryOption(optionAttempts)) {
                 DebugLog.add(this, "option selection retries exhausted");
                 stopFailed(R.string.auto_could_not_select);
@@ -315,29 +362,49 @@ public class DnsAccessibilityService extends AccessibilityService {
             DebugLog.add(this, "option attempt #" + optionAttempts
                     + " target=" + target + " method=" + method);
             lastActionAt = System.currentTimeMillis();
+            optionRetryAfter = lastActionAt + 260;
             if (opt instanceof Wrap) {
                 performOptionTap(((Wrap) opt).info, opt, method);
+                safeRefresh(((Wrap) opt).info);
             }
-            scheduleTick(520);
-            return;
-        }
-
-        // 2) For ON target, fill hostname using non-blocking StepSession.
-        if (target == DnsState.Target.ON) {
-            if (d.editable == null) {
-                scheduleTick(450);
+            if (!d.targetChecked(target)) {
+                scheduleTick(60);
                 return;
             }
-            if (!d.editable.enabled()) {
-                DebugLog.add(this, "waiting for hostname field to become enabled");
-                scheduleTick(450);
+        }
+
+        // 2) For ON target, fill hostname using non-blocking StepSession
+        //    with synchronous refresh() fast path when OEM updates immediately.
+        boolean wroteThisStep = false;
+        if (target == DnsState.Target.ON) {
+            if (d.editable == null) {
+                scheduleTick(60);
                 return;
             }
             AccessibilityNodeInfo edit = ((Wrap) d.editable).info;
+            safeRefresh(edit);
+            if (!d.editable.enabled()) {
+                DebugLog.add(this, "waiting for hostname field to become enabled");
+                scheduleTick(60);
+                return;
+            }
             String curText = textOf(edit);
             String hint = hintOf(edit);
             if (writeSession == null || !writeSession.host.equals(host)) {
                 writeSession = new HostWriteLogic.StepSession(host);
+                writeRetryAfter = 0;
+            }
+            if (!HostWriteLogic.exactMatch(curText, hint, host)) {
+                HostWriteLogic.StepOp phase = writeSession.phase();
+                boolean waitingClear = (phase == HostWriteLogic.StepOp.VERIFY_CLEAR_FOR_SET
+                        || phase == HostWriteLogic.StepOp.VERIFY_CLEAR_FOR_PASTE)
+                        && !HostWriteLogic.isEmpty(curText, hint);
+                boolean waitingWrite = phase == HostWriteLogic.StepOp.VERIFY_SET
+                        || phase == HostWriteLogic.StepOp.VERIFY_PASTE;
+                if ((waitingClear || waitingWrite) && System.currentTimeMillis() < writeRetryAfter) {
+                    scheduleTick(60);
+                    return;
+                }
             }
             HostWriteLogic.StepOp op = writeSession.next(curText, hint);
             DebugLog.add(this, "writeStep cycle=" + writeSession.cycle()
@@ -347,25 +414,67 @@ public class DnsAccessibilityService extends AccessibilityService {
                 return;
             }
             if (op != HostWriteLogic.StepOp.DONE) {
+                wroteThisStep = true;
                 lastActionAt = System.currentTimeMillis();
                 runWriteOp(edit, op, host);
-                scheduleTick(op == HostWriteLogic.StepOp.PASTE_ONCE ? 450 : 320);
-                return;
+                safeRefresh(edit);
+                String afterText = textOf(edit);
+                if ((op == HostWriteLogic.StepOp.CLEAR
+                        || op == HostWriteLogic.StepOp.CLEAR_FOR_PASTE)
+                        && HostWriteLogic.isEmpty(afterText, hint)) {
+                    HostWriteLogic.StepOp nextOp = writeSession.next(afterText, hint);
+                    DebugLog.add(this, "writeFast cycle=" + writeSession.cycle()
+                            + " op=" + nextOp + " cur=" + afterText);
+                    if (nextOp == HostWriteLogic.StepOp.FAILED) {
+                        stopFailed(R.string.auto_could_not_type);
+                        return;
+                    }
+                    if (nextOp != HostWriteLogic.StepOp.DONE) {
+                        runWriteOp(edit, nextOp, host);
+                        safeRefresh(edit);
+                        afterText = textOf(edit);
+                        op = nextOp;
+                    }
+                }
+                if (HostWriteLogic.exactMatch(afterText, hint, host)) {
+                    writeSession.next(afterText, hint);
+                } else {
+                    writeRetryAfter = System.currentTimeMillis() + 300;
+                    scheduleTick(op == HostWriteLogic.StepOp.PASTE_ONCE ? 100 : 60);
+                    return;
+                }
             }
-            // Exact match achieved! Schedule delayed clipboard restore so paste is done.
-            if (clipboardModified) restoreClipboardLater(2000);
+            // Exact match achieved! Schedule short clipboard restore after paste settles.
+            if (clipboardModified) restoreClipboardLater(300);
         }
 
         // 3) Tap Save / OK.
+        if (d.save instanceof Wrap) {
+            safeRefresh(((Wrap) d.save).info);
+        }
+        if (wroteThisStep && (d.save == null || !d.save.enabled())) {
+            scheduleTick(60);
+            return;
+        }
+        if (d.save != null && DialogLogic.boundsVisible(d.save) && !d.save.enabled()) {
+            scheduleTick(60);
+            return;
+        }
         boolean keyboardLikely = target == DnsState.Target.ON && d.editable != null;
         DialogLogic.SaveAction sa =
                 DialogLogic.saveAction(d.save, keyboardLikely, saveSearches);
         if (sa == DialogLogic.SaveAction.TAP_SAVE && d.save instanceof Wrap) {
             DebugLog.add(this, "tapping Save button: " + d.save.text());
             saveClicked = true;
+            saveVerifyCount = 0;
             lastActionAt = System.currentTimeMillis();
             clickNodeOrAncestor(((Wrap) d.save).info);
-            scheduleTick(700);
+            if (DnsController.readState(this).matchesTarget(target, host)) {
+                DebugLog.add(this, "verified real state matches target=" + target);
+                finishRun(doneMessage(target), true);
+                return;
+            }
+            scheduleTick(60);
             return;
         }
         saveSearches++;
@@ -373,12 +482,12 @@ public class DnsAccessibilityService extends AccessibilityService {
             DebugLog.add(this, "hiding keyboard to expose Save (#" + saveSearches + ")");
             lastActionAt = System.currentTimeMillis();
             performGlobalAction(GLOBAL_ACTION_BACK);
-            scheduleTick(600);
+            scheduleTick(180);
         } else if (sa == DialogLogic.SaveAction.SCROLL_THEN_REREAD) {
             DebugLog.add(this, "scrolling dialog for Save (#" + saveSearches + ")");
             lastActionAt = System.currentTimeMillis();
             swipeScreen(0.65f, 0.35f);
-            scheduleTick(600);
+            scheduleTick(220);
         } else {
             DebugLog.add(this, "Save button not found after retries");
             stopFailed(R.string.auto_could_not_save);
@@ -649,24 +758,35 @@ public class DnsAccessibilityService extends AccessibilityService {
         stoppedThisRun = true;
         DnsState.Target t = pendingTarget();
         String host = Prefs.get(this).getString(Prefs.KEY_PENDING_HOST, Prefs.host(this));
-        finishRun(getString(msgRes));
+        finishRun(getString(msgRes), false);
         if (t != null) {
             DnsAction.showManualFallback(this, t, host);
         }
     }
 
-    private void finishRun(String toastMsg) {
+    private void finishRun(String toastMsg, boolean goHome) {
         handler.removeCallbacks(tickRunnable);
-        restoreClipboardLater(400);
+        restoreClipboardLater(300);
         Prefs.get(this).edit()
                 .remove(Prefs.KEY_PENDING)
                 .remove(Prefs.KEY_ACTIVE_AT)
                 .apply();
         writeSession = null;
+        saveClicked = false;
+        stoppedThisRun = true;
+        if (goHome) {
+            boolean homeOk = performGlobalAction(GLOBAL_ACTION_HOME);
+            DebugLog.add(this, "returned to home screen ok=" + homeOk);
+        }
         DnsWidget.updateAll(this);
         if (toastMsg != null && !toastMsg.isEmpty()) {
             Toast.makeText(this, toastMsg, Toast.LENGTH_LONG).show();
         }
+    }
+
+    private static void safeRefresh(AccessibilityNodeInfo n) {
+        if (n == null) return;
+        try { n.refresh(); } catch (Exception ignored) {}
     }
 
     private String doneMessage(DnsState.Target t) {

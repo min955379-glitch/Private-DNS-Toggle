@@ -49,6 +49,8 @@ public class AccessibilitySyncTest {
         assertTrue(manifest.contains("UpdateJobService"));
         assertTrue(manifest.contains("android.permission.BIND_JOB_SERVICE"));
         assertTrue(manifest.contains("PackageReplacedReceiver"));
+        assertTrue(manifest.contains("WidgetToggleReceiver"));
+        assertTrue(manifest.contains("android:taskAffinity=\"\""));
         assertTrue(manifest.contains("android:supportsRtl=\"true\""));
     }
 }

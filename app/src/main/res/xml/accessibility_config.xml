@@ -6,7 +6,7 @@
     android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows"
-    android:notificationTimeout="100"
+    android:notificationTimeout="20"
     android:canRetrieveWindowContent="true"
     android:canPerformGestures="true"
     android:packageNames="com.android.settings,com.samsung.android.settings,com.miui.settings,com.xiaomi.settings,com.coloros.settings,com.oppo.settings,com.realme.settings,com.oneplus.settings,com.vivo.settings,com.iqoo.settings,com.huawei.settings,com.hihonor.settings,com.motorola.settings,com.lge.settings,com.sony.settings,com.sonymobile.settings,com.asus.settings,com.nothing.settings,com.transsion.settings,com.infinix.settings,com.tecno.settings,com.itel.settings,com.lenovo.settings,com.zte.settings,com.nubia.settings,com.google.android.settings,com.android.settings.intelligence,com.google.android.settings.intelligence"
