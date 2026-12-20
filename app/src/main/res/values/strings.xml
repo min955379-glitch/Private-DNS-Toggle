@@ -112,4 +112,9 @@
     <string name="stopped_could_not_type">Stopped: could not type the hostname</string>
     <string name="stopped_save_not_found">Stopped: Save not found</string>
     <string name="stopped_option_not_selected">Stopped: option could not be selected</string>
+    <string name="stopped_ambiguous_option">Stopped: could not tell which radio belongs to the hostname option, so nothing was tapped. Please select it manually.</string>
+    <string name="stopped_field_disabled">Stopped: hostname field stayed disabled. Please select “Private DNS provider hostname” manually.</string>
+    <string name="stopped_save_not_closed">Stopped: Save was tapped but the dialog did not close. Please tap Save manually.</string>
+    <string name="stopped_verify_after_save">Stopped: dialog closed but Private DNS did not change. Please check it manually in Settings.</string>
+    <string name="stopped_wrong_option">Stopped: %1$s became selected instead, so automation stopped. The dialog is left open for you.</string>
 </resources>

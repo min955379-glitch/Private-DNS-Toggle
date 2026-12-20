@@ -73,7 +73,8 @@ public class DnsAccessibilityService extends AccessibilityService {
     private long lastNavTapAt;
     private String lastNavLabel = "";
     private String lastSignature = "";
-    private int scrolls, backs, optionTaps, saveTaps, writeTries, saveMissing;
+    private int scrolls, backs, optionTaps, saveTaps, writeTries, saveMissing, fieldDisabled;
+    private String initialChecked = "";
     private static volatile boolean connected;
     public static boolean isConnected() { return connected; }
     @Override public void onServiceConnected() { connected = true; }
@@ -121,7 +122,8 @@ public class DnsAccessibilityService extends AccessibilityService {
         wantHost = (host != null && DnsProfiles.isValidHostname(host))
                 ? host : Prefs.host(this);
         running = true;
-        scrolls = backs = optionTaps = saveTaps = writeTries = saveMissing = 0;
+        scrolls = backs = optionTaps = saveTaps = writeTries = saveMissing = fieldDisabled = 0;
+        initialChecked = "";
         DebugLog.add(this, "service started pending=" + pending + " host=" + wantHost);
         lastNavLabel = "";
         lastSignature = "";
@@ -187,22 +189,47 @@ public class DnsAccessibilityService extends AccessibilityService {
         }
 
         AccessibilityNodeInfo save = findSave(roots);
-        AccessibilityNodeInfo provider = findOption(roots,
-                SettingsLabels.Category.PROVIDER, save);
-        AccessibilityNodeInfo off = findOption(roots,
-                SettingsLabels.Category.OFF, save);
-        AccessibilityNodeInfo automatic = findOption(roots,
-                SettingsLabels.Category.AUTOMATIC, save);
+        List<OptionInfo> options = findOptions(roots, save);
+        OptionInfo target = null;
+        boolean hasProvider=false, hasOff=false, hasAuto=false;
+        String checkedCat = "";
+        for (OptionInfo o : options) {
+            if (o.category == SettingsLabels.Category.PROVIDER) hasProvider=true;
+            if (o.category == SettingsLabels.Category.OFF) hasOff=true;
+            if (o.category == SettingsLabels.Category.AUTOMATIC) hasAuto=true;
+            if (o.checked()) checkedCat = o.category.name();
+            if (o.category == OptionSelection.targetCategory(wantOn)) target = o;
+        }
         boolean hasEdit = !edits(roots).isEmpty();
-        boolean dialogOrPage = (provider != null || off != null)
-                && (save != null || automatic != null || hasEdit
-                    || (provider != null && off != null));
-
+        boolean dialogOrPage = (hasProvider || hasOff)
+                && (save != null || hasAuto || hasEdit || (hasProvider && hasOff));
+        if (dialogOrPage && initialChecked.isEmpty() && !checkedCat.isEmpty())
+            initialChecked = checkedCat;
+        // Never silently leave a different option selected by our tap:
+        // if a forbidden option became checked that was not checked at
+        // the start, stop at once, keep the dialog open, say so.
+        if (dialogOrPage && optionTaps > 0 && !checkedCat.isEmpty()
+                && !checkedCat.equals(initialChecked)
+                && !checkedCat.equals(OptionSelection.targetCategory(wantOn).name())) {
+            DebugLog.add(this, "wrong option became checked: " + checkedCat
+                    + " initial=" + initialChecked);
+            finish(false, getString(R.string.stopped_wrong_option, checkedCat));
+            return;
+        }
         DebugLog.add(this, "screen dialog=" + dialogOrPage + " provider="
-                + (provider != null) + " off=" + (off != null)
-                + " save=" + (save != null) + " edit=" + hasEdit);
+                + hasProvider + " off=" + hasOff + " auto=" + hasAuto
+                + " checked=" + checkedCat + " save=" + (save != null)
+                + " edit=" + hasEdit);
         if (dialogOrPage) {
-            handleDialog(roots, save, wantOn ? provider : off);
+            handleDialog(roots, save, target);
+            return;
+        }
+        if (saveTaps > 0 && !dialogOrPage) {
+            // Save was tapped and the dialog is gone, but the real state
+            // (checked at top of step) does not match yet: give Android a
+            // short grace, then fail honestly instead of going Home.
+            if (++fieldDisabled <= 4) { scheduleStep(1000); return; }
+            finish(false, getString(R.string.stopped_verify_after_save));
             return;
         }
 
@@ -256,33 +283,52 @@ public class DnsAccessibilityService extends AccessibilityService {
     }
 
     private void handleDialog(List<AccessibilityNodeInfo> roots,
-                              AccessibilityNodeInfo save,
-                              AccessibilityNodeInfo option) {
+                              AccessibilityNodeInfo save, OptionInfo option) {
+        // Step 1-2: select ONLY the target option, verify its own radio.
         if (option == null) {
-            optionTaps++;
-            DebugLog.add(this, "option not found try=" + optionTaps);
-            if (optionTaps >= MAX_OPTION_TAPS) {
+            if (++optionTaps >= MAX_OPTION_TAPS) {
                 finish(false, getString(wantOn
                         ? R.string.stopped_no_hostname_option
                         : R.string.stopped_no_off_option));
                 return;
             }
+            DebugLog.add(this, "target option not found try=" + optionTaps);
             scheduleStep(800); return;
         }
-        DebugLog.add(this, "option found checked=" + isChecked(option)
-                + " text=" + textOf(option));
-        if (!isChecked(option)) {
+        DebugLog.add(this, "target=" + option.category + " text=" + textOf(option.label)
+                + " radio=" + (option.radio != null)
+                + " checked=" + option.checked() + " ambiguous=" + option.ambiguous);
+        if (!option.checked()) {
+            if (option.ambiguous) {
+                finish(false, getString(R.string.stopped_ambiguous_option));
+                return;
+            }
             if (optionTaps >= MAX_OPTION_TAPS) {
                 finish(false, getString(R.string.stopped_option_not_selected));
                 return;
             }
             optionTaps++;
-            tapOption(option, optionTaps % 2 == 0);
+            // Fresh nodes were read this step; bounds are current. The
+            // next step re-reads the whole screen before any retry.
+            tapOption(option, optionTaps);
             markProgress();
             scheduleStep(900);
             return;
         }
+        // Step 3 (ON): hostname field only after provider radio checked.
         if (wantOn && !hostIsSet(roots)) {
+            List<AccessibilityNodeInfo> fields = edits(roots);
+            boolean anyEnabled = false;
+            for (AccessibilityNodeInfo f : fields) if (f.isEnabled()) anyEnabled = true;
+            if (!fields.isEmpty() && !anyEnabled) {
+                if (++fieldDisabled >= 4) {
+                    finish(false, getString(R.string.stopped_field_disabled));
+                    return;
+                }
+                DebugLog.add(this, "hostname field disabled try=" + fieldDisabled);
+                scheduleStep(800); return;
+            }
+            fieldDisabled = 0;
             if (writeTries >= MAX_WRITE_TRIES) {
                 finish(false, getString(R.string.stopped_could_not_type));
                 return;
@@ -295,6 +341,7 @@ public class DnsAccessibilityService extends AccessibilityService {
             scheduleStep(900);
             return;
         }
+        // Step 4: Save, only with target checked (and hostname verified).
         if (save == null) {
             saveMissing++;
             DebugLog.add(this, "save not found try=" + saveMissing
@@ -314,14 +361,15 @@ public class DnsAccessibilityService extends AccessibilityService {
         }
         saveMissing = 0;
         if (saveTaps >= MAX_SAVE_TAPS) {
-            finish(false, getString(R.string.stopped_save_not_found));
+            finish(false, getString(R.string.stopped_save_not_closed));
             return;
         }
         saveTaps++;
+        DebugLog.add(this, "tap Save try=" + saveTaps);
         tap(save, saveTaps % 2 == 0);
         markProgress();
-        // Window events normally drive the next step; this re-check also
-        // runs the real-state verification after the dialog closes.
+        // Next step verifies dialog closed + real private_dns_mode /
+        // private_dns_specifier; HOME only happens in finish(true).
         scheduleStep(1500);
     }
 
@@ -383,32 +431,141 @@ public class DnsAccessibilityService extends AccessibilityService {
         return d == null ? null : d.toString();
     }
 
-    /** Option node by label or view-id; prefers checkable rows and,
-     *  when a Save button exists, options above it. */
-    private AccessibilityNodeInfo findOption(List<AccessibilityNodeInfo> roots,
-            SettingsLabels.Category cat, AccessibilityNodeInfo save) {
+    /** One dialog option: exact-label node + ITS OWN radio + row.
+     *  Association is structural first (smallest ancestor containing the
+     *  label and exactly one checkable), then row-band assignment via
+     *  OptionSelection. Never first/nearest checkable in a multi-radio
+     *  subtree — that was the v5.1 bug (Automatic's radio read/tapped
+     *  as the provider radio, field stayed disabled). */
+    private static final class OptionInfo {
+        SettingsLabels.Category category;
+        AccessibilityNodeInfo label, radio, row;
+        boolean ambiguous;
+        boolean checked() {
+            if (label != null && label.isCheckable()) return label.isChecked();
+            return radio != null && radio.isChecked();
+        }
+    }
+
+    private List<OptionInfo> findOptions(List<AccessibilityNodeInfo> roots,
+                                         AccessibilityNodeInfo save) {
         Rect saveBounds = null;
-        if (save != null) {
-            saveBounds = new Rect();
-            save.getBoundsInScreen(saveBounds);
-        }
-        AccessibilityNodeInfo best = null;
-        int bestScore = -1;
-        for (AccessibilityNodeInfo n : allNodes(roots)) {
+        if (save != null) { saveBounds = new Rect(); save.getBoundsInScreen(saveBounds); }
+        List<AccessibilityNodeInfo> nodes = allNodes(roots);
+        // Candidate label nodes: exact label (any supported language) or
+        // checkable/clickable view-id match. Editable fields excluded —
+        // a hostname EditText id contains "hostname" but is not an option.
+        java.util.Map<SettingsLabels.Category, AccessibilityNodeInfo> labels =
+                new java.util.EnumMap<>(SettingsLabels.Category.class);
+        List<AccessibilityNodeInfo> radios = new ArrayList<>();
+        for (AccessibilityNodeInfo n : nodes) {
             if (!visible(n)) continue;
-            boolean byLabel = SettingsLabels.matches(textOf(n), cat);
-            boolean byId = SettingsLabels.classifyViewId(
-                    n.getViewIdResourceName()) == cat;
-            if (!byLabel && !byId) continue;
-            Rect b = new Rect();
-            n.getBoundsInScreen(b);
+            if (n.isCheckable()) radios.add(n);
+            if (n.isEditable()) continue;
+            SettingsLabels.Category cat = null;
+            for (SettingsLabels.Category c : new SettingsLabels.Category[]{
+                    SettingsLabels.Category.OFF, SettingsLabels.Category.AUTOMATIC,
+                    SettingsLabels.Category.PROVIDER}) {
+                if (SettingsLabels.matches(textOf(n), c)) { cat = c; break; }
+            }
+            if (cat == null && (n.isCheckable() || n.isClickable())) {
+                SettingsLabels.Category byId =
+                        SettingsLabels.classifyViewId(n.getViewIdResourceName());
+                if (byId == SettingsLabels.Category.OFF
+                        || byId == SettingsLabels.Category.AUTOMATIC
+                        || byId == SettingsLabels.Category.PROVIDER) cat = byId;
+            }
+            if (cat == null) continue;
+            Rect b = new Rect(); n.getBoundsInScreen(b);
             if (saveBounds != null && b.top >= saveBounds.top) continue;
-            int score = b.top;
-            if (checkableNear(n)) score += 100_000;
-            if (byLabel && byId) score += 10_000;
-            if (score > bestScore) { bestScore = score; best = n; }
+            AccessibilityNodeInfo prev = labels.get(cat);
+            // Prefer a checkable label node, then the smaller (tighter)
+            // node; never prefer by screen position.
+            if (prev == null || (n.isCheckable() && !prev.isCheckable())
+                    || (n.isCheckable() == prev.isCheckable()
+                        && area(b) < area(boundsOf(prev)))) {
+                labels.put(cat, n);
+            }
         }
-        return best;
+        List<OptionInfo> out = new ArrayList<>();
+        List<OptionSelection.Label> pureLabels = new ArrayList<>();
+        List<OptionInfo> ordered = new ArrayList<>();
+        for (java.util.Map.Entry<SettingsLabels.Category, AccessibilityNodeInfo> e
+                : labels.entrySet()) {
+            OptionInfo o = new OptionInfo();
+            o.category = e.getKey(); o.label = e.getValue();
+            Rect b = boundsOf(o.label);
+            pureLabels.add(new OptionSelection.Label(o.category,
+                    new OptionSelection.Box(b.top, b.bottom)));
+            ordered.add(o);
+        }
+        List<OptionSelection.Box> pureRadios = new ArrayList<>();
+        for (AccessibilityNodeInfo r : radios) {
+            Rect b = boundsOf(r);
+            pureRadios.add(new OptionSelection.Box(b.top, b.bottom));
+        }
+        for (int i = 0; i < ordered.size(); i++) {
+            OptionInfo o = ordered.get(i);
+            if (o.label.isCheckable()) {
+                o.radio = o.label; o.row = o.label;
+            } else {
+                // Structural: smallest ancestor with exactly one radio
+                // and no other option label.
+                o.row = singleRadioRow(o.label, o.category);
+                if (o.row != null) o.radio = onlyCheckable(o.row);
+                if (o.radio == null) {
+                    int idx = OptionSelection.chooseRadio(pureLabels, i, pureRadios);
+                    if (idx >= 0) { o.radio = radios.get(idx); o.row = commonRow(o); }
+                    else o.ambiguous = !radios.isEmpty();
+                }
+            }
+            out.add(o);
+        }
+        return out;
+    }
+
+    private static Rect boundsOf(AccessibilityNodeInfo n) {
+        Rect r = new Rect(); n.getBoundsInScreen(r); return r;
+    }
+    private static long area(Rect r) { return (long) r.width() * r.height(); }
+
+    private AccessibilityNodeInfo singleRadioRow(AccessibilityNodeInfo label,
+            SettingsLabels.Category own) {
+        AccessibilityNodeInfo p = label.getParent();
+        for (int depth = 0; depth < 5 && p != null; depth++) {
+            List<AccessibilityNodeInfo> sub = new ArrayList<>();
+            collect(p, sub, new int[]{400});
+            int checkables = 0; boolean otherLabel = false;
+            for (AccessibilityNodeInfo c : sub) {
+                if (c.isCheckable()) checkables++;
+                for (SettingsLabels.Category c2 : new SettingsLabels.Category[]{
+                        SettingsLabels.Category.OFF, SettingsLabels.Category.AUTOMATIC,
+                        SettingsLabels.Category.PROVIDER})
+                    if (c2 != own && SettingsLabels.matches(textOf(c), c2))
+                        otherLabel = true;
+            }
+            if (checkables == 1 && !otherLabel) return p;
+            if (checkables > 1 || otherLabel) return null;
+            p = p.getParent();
+        }
+        return null;
+    }
+
+    private AccessibilityNodeInfo onlyCheckable(AccessibilityNodeInfo row) {
+        List<AccessibilityNodeInfo> sub = new ArrayList<>();
+        collect(row, sub, new int[]{400});
+        AccessibilityNodeInfo found = null;
+        for (AccessibilityNodeInfo c : sub) if (c.isCheckable()) {
+            if (found != null) return null;
+            found = c;
+        }
+        return found;
+    }
+
+    private AccessibilityNodeInfo commonRow(OptionInfo o) {
+        // Row = label's parent (bounded tap target); never the dialog.
+        AccessibilityNodeInfo p = o.label.getParent();
+        return p != null ? p : o.label;
     }
 
     private AccessibilityNodeInfo findSave(List<AccessibilityNodeInfo> roots) {
@@ -478,6 +635,7 @@ public class DnsAccessibilityService extends AccessibilityService {
 
     private boolean writeHost(List<AccessibilityNodeInfo> roots) {
         for (AccessibilityNodeInfo n : edits(roots)) {
+            if (!n.isEnabled()) continue;
             n.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
             n.performAction(AccessibilityNodeInfo.ACTION_CLICK);
             Bundle sel = new Bundle();
@@ -543,67 +701,74 @@ public class DnsAccessibilityService extends AccessibilityService {
 
     // ---- node state / actions ----------------------------------------
 
-    private boolean checkableNear(AccessibilityNodeInfo n) {
-        if (n.isCheckable()) return true;
-        AccessibilityNodeInfo p = n.getParent();
-        if (p == null) return false;
-        if (p.isCheckable()) return true;
-        for (int i = 0; i < p.getChildCount(); i++) {
-            AccessibilityNodeInfo c = p.getChild(i);
-            if (c != null && c.isCheckable()) return true;
+    private void tapOption(OptionInfo o, int attempt) {
+        // Hard guard: never tap Automatic, and never the opposite option.
+        if (OptionSelection.isForbidden(wantOn, o.category)) {
+            DebugLog.add(this, "REFUSED forbidden tap category=" + o.category);
+            return;
         }
-        return false;
-    }
-
-    private boolean isChecked(AccessibilityNodeInfo n) {
-        if (n.isChecked() || n.isSelected()) return true;
-        // Nearest checkable in ancestors' subtrees (Samsung: radio is a
-        // sibling far below the two-line provider label + description).
-        Rect nr = new Rect(); n.getBoundsInScreen(nr);
-        AccessibilityNodeInfo best = null; int bestDist = Integer.MAX_VALUE;
-        AccessibilityNodeInfo p = n;
-        for (int depth = 0; depth < 4 && p != null; depth++) {
-            if (p.isChecked() || p.isSelected()) return true;
-            List<AccessibilityNodeInfo> sub = new ArrayList<>();
-            collect(p, sub, new int[]{300});
-            for (AccessibilityNodeInfo c : sub) {
-                if (!c.isCheckable()) continue;
-                Rect cr = new Rect(); c.getBoundsInScreen(cr);
-                int d = Math.abs(cr.centerY() - nr.centerY());
-                if (d < bestDist) { bestDist = d; best = c; }
+        OptionSelection.TapMethod m = OptionSelection.tapMethod(attempt);
+        DebugLog.add(this, "tapOption attempt=" + attempt + " method=" + m
+                + " category=" + o.category + " labelBounds=" + boundsOf(o.label)
+                + " radioBounds=" + (o.radio == null ? "null" : boundsOf(o.radio)));
+        switch (m) {
+            case RADIO_CLICK:
+                if (o.radio != null && clickWithin(o.radio, o.row)) return;
+                if (clickWithin(o.label, o.row)) return;
+                break;
+            case ROW_CLICK:
+                if (o.row != null && clickWithin(o.row, o.row)) return;
+                if (clickWithin(o.label, o.row)) return;
+                break;
+            case PARENT_CLICK: {
+                AccessibilityNodeInfo p = o.radio != null
+                        ? o.radio.getParent() : o.label.getParent();
+                if (p != null && clickWithin(p, o.row)) return;
+                if (o.row != null && clickWithin(o.row, o.row)) return;
+                break;
             }
-            if (best != null && depth >= 1) break;
-            p = p.getParent();
-        }
-        if (best != null) return best.isChecked();
-        CharSequence d = n.getContentDescription();
-        if (d != null) {
-            String t = d.toString().toLowerCase(java.util.Locale.ROOT);
-            return t.contains("selected") && !t.contains("not selected");
-        }
-        return false;
-    }
-
-    private void tapOption(AccessibilityNodeInfo option, boolean gesture) {
-        // Prefer tapping the radio itself / row right side (proven v4.1
-        // behaviour on Samsung), alternating with normal click.
-        AccessibilityNodeInfo p = option.getParent();
-        if (p != null) {
-            List<AccessibilityNodeInfo> sub = new ArrayList<>();
-            collect(p, sub, new int[]{300});
-            for (AccessibilityNodeInfo c : sub) {
-                if (c.isCheckable()) {
-                    Rect r = new Rect(); c.getBoundsInScreen(r);
+            case RADIO_GESTURE:
+                if (o.radio != null) {
+                    Rect r = boundsOf(o.radio);
                     if (r.width() > 0) { gesture(r.centerX(), r.centerY()); return; }
                 }
-            }
-            Rect r = new Rect(); p.getBoundsInScreen(r);
-            if (gesture && r.width() > 0) {
-                gesture(r.right - Math.max(24, r.width() / 10), r.centerY());
-                return;
-            }
+                break;
+            case ROW_GESTURE:
+                if (o.row != null) {
+                    Rect r = boundsOf(o.row);
+                    if (r.width() > 0) { gesture(r.centerX(), r.centerY()); return; }
+                }
+                break;
+            default: // LABEL_GESTURE
+                Rect r = boundsOf(o.label);
+                if (r.width() > 0) { gesture(r.centerX(), r.centerY()); return; }
         }
-        tap(option, gesture);
+        // Fallback within the same row only.
+        if (o.radio != null) {
+            Rect r = boundsOf(o.radio);
+            if (r.width() > 0) gesture(r.centerX(), r.centerY());
+        }
+    }
+
+    /** ACTION_CLICK on node or a clickable ancestor, but never climbing
+     *  above the option row (climbing to the dialog container can select
+     *  the currently-checked Automatic row). */
+    private boolean clickWithin(AccessibilityNodeInfo node,
+                                AccessibilityNodeInfo boundary) {
+        AccessibilityNodeInfo n = node;
+        for (int i = 0; i < 6 && n != null; i++) {
+            String t = textOf(n);
+            if (SettingsLabels.matches(t, SettingsLabels.Category.AUTOMATIC)
+                    || (wantOn && SettingsLabels.matches(t, SettingsLabels.Category.OFF))
+                    || (!wantOn && SettingsLabels.matches(t, SettingsLabels.Category.PROVIDER))) {
+                return false;
+            }
+            if (n.isClickable()
+                    && n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true;
+            if (n == boundary) break;
+            n = n.getParent();
+        }
+        return false;
     }
 
     private void tap(AccessibilityNodeInfo node, boolean forceGesture) {

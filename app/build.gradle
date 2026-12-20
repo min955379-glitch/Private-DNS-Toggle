@@ -9,8 +9,8 @@ android {
         minSdk 26
         targetSdk 35
         // Single place for the app version (manifest carries none).
-        versionCode 41
-        versionName '5.1'
+        versionCode 42
+        versionName '5.2'
     }
 
     signingConfigs {

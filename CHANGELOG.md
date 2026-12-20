@@ -3,6 +3,27 @@
 All notable changes to Private DNS Toggle. Dates are the build/release dates
 recorded during development (all v1.x–v4.x work happened on 20 Dec 2026).
 
+## 5.2 — 20 Dec 2026
+
+- Fix Turn ON stuck with "Automatic (recommended)" selected and the hostname
+  field greyed out. Root causes in v5.1: checked-state used the nearest
+  radio in a multi-radio subtree (could read Automatic's checked state as
+  the provider's), tapping used the first checkable in the parent subtree,
+  option scoring preferred the lowest duplicate match (could pick the
+  hostname field), and click-climbing could reach the dialog container.
+- Now: exact-label options (all supported languages) associated with their
+  own radio structurally (single-radio row) or by row-band assignment;
+  ambiguity stops without tapping. Turn ON selects only "Private DNS
+  provider hostname", never Automatic/Off (hard guard); retries in order
+  radio click → row click → parent click → radio gesture → row gesture →
+  label gesture, re-reading the screen before each. Hostname field is used
+  only after the provider radio is verified checked and the field enabled;
+  correct hostname is not retyped. Save only after verification; Home only
+  after dialog closed + real `private_dns_mode`/`private_dns_specifier`
+  verified. Failures name the step and leave the dialog open; if a wrong
+  option becomes checked, automation stops and says so.
+- Option-selection unit tests added (`OptionSelectionTest`).
+
 ## 5.1 — 20 Dec 2026
 
 - Fix Samsung/generic Turn ON regression: nearest-radio checked detection, radio/row tap, robust hostname typing (focus, SET_TEXT, clipboard paste fallback, read-back, hint handling), keyboard-hidden Save handling.

@@ -134,3 +134,12 @@ Pro+; add NOTE 50 and any newly claimed brand before claiming support):
 - [ ] Accessibility setting on but service not running shows turn OFF/ON message.
 - [ ] BUSY shows message; Reset stuck toggle allows retry.
 - [ ] Copy debug report copies log + Settings structure only on press.
+
+- [ ] v5.2: from Automatic-selected dialog, Turn ON selects only the third
+      provider-hostname option, field enables, hostname verified, Save,
+      dialog closes, real mode/specifier verified, then Home. Automatic and
+      Off are never tapped during Turn ON; Turn OFF selects only Off.
+- [ ] v5.2: pre-filled correct hostname is not retyped; wrong hostname is
+      replaced and read back.
+- [ ] v5.2: failure leaves dialog open with step-specific stopped message;
+      Copy debug report shows target/radio bounds and tap method per attempt.

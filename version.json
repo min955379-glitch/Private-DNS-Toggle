@@ -1,7 +1,7 @@
 {
-  "versionCode": 41,
-  "versionName": "5.1",
+  "versionCode": 42,
+  "versionName": "5.2",
   "apkUrl": "https://raw.githubusercontent.com/min955379-glitch/Private-DNS-Toggle/main/PrivateDnsToggle.apk.b64",
-  "sha256": "a1f866b6fef523eae98deeeb90f84e3dcd7ba10892c51add06cc4f769a551175",
-  "changelog": "Private DNS Toggle 5.1\n- Fix Turn ON on Samsung and other Settings apps\n- Real accessibility running check, reset stuck toggle\n- Copy debug report button, clearer stopped reasons"
+  "sha256": "23dd4c7a078881edf84e19c0572bcc05750d12bf621b8af10fed7d394e30cbc8",
+  "changelog": "Private DNS Toggle 5.2\n- Fix Turn ON stuck on Automatic: selects only provider hostname option\n- Verified radio/hostname/Save before Home, step-specific stopped reasons\n- Copy debug report kept"
 }
