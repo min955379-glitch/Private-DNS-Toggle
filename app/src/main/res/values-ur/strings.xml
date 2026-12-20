@@ -38,17 +38,14 @@
     <string name="custom_dns_err_ip">اینڈرائیڈ پرائیویٹ DNS میں IP ایڈریس (جیسے 1.1.1.1) کام نہیں کرتا۔ ہوسٹ نام استعمال کریں جیسے one.one.one.one۔</string>
     <string name="custom_dns_err_invalid">یہ درست ہوسٹ نام نہیں لگتا (مثال: dns.adguard-dns.com)۔</string>
 
+    <string name="other_dns_provider">دوسرا فراہم کنندہ</string>
+
     <string-array name="profile_names">
-        <item>AdGuard DNS — اشتہارات و ٹریکرز بند (ڈیفالٹ)</item>
-        <item>AdGuard Family — اشتہارات اور غیر مناسب سائٹس بند</item>
-        <item>AdGuard Non-filtering — صرف انکرپٹڈ</item>
-        <item>Cloudflare Fast — تیز اور محفوظ</item>
-        <item>Cloudflare Security — مالویئر بند</item>
-        <item>Cloudflare Family — مالویئر اور غیر مناسب سائٹس بند</item>
-        <item>Google Public DNS — قابل اعتماد، بغیر فلٹر</item>
-        <item>Quad9 — مالویئر اور فشنگ بند</item>
-        <item>DNS4EU Child + NoAds — یورپی فلٹر</item>
-        <item>Control D — اشتہارات اور ٹریکنگ بند</item>
+        <item>Ad Blocking</item>
+        <item>Family / Adult Blocking</item>
+        <item>Fast Web Loading</item>
+        <item>All Tracking Blocking</item>
+        <item>Security / Malware Blocking</item>
     </string-array>
 
     <string name="banner_updated">ایپ v%1$s پر اپڈیٹ ہو گئی۔ تمام سیٹنگز محفوظ ہیں۔</string>
@@ -109,7 +106,7 @@
     <string name="error_invalid_host">منتخب DNS ہوسٹ نام درست نہیں۔</string>
 
     <string name="manual_title">سیٹنگز میں مکمل کریں</string>
-    <string name="manual_steps_brand_on">ہوسٹ نام کاپی ہو گیا:\n%2$s\n\nفون کا راستہ:\n%1$s\n\n1۔ Private DNS پر ٹیپ کریں۔\n2۔ تیسرے آپشن پر جائیں۔\n3۔ %2$s پیسٹ کر کے Save دبائیں۔</string>
+    <string name="manual_steps_brand_on">ہوسٹ نام کاپی ہو گیا۔\n\nفون کا راستہ:\n%1$s\n\n1۔ Private DNS پر ٹیپ کریں۔\n2۔ تیسرے آپشن پر جائیں۔\n3۔ کاپی کیا ہوا ہوسٹ نام پیسٹ کر کے Save دبائیں۔</string>
     <string name="manual_steps_brand_auto">فون کا راستہ:\n%1$s\n\n1۔ Private DNS کھولیں۔\n2۔ Automatic منتخب کریں اور Save دبائیں۔</string>
     <string name="manual_steps_brand_off">فون کا راستہ:\n%1$s\n\n1۔ Private DNS کھولیں۔\n2۔ Off منتخب کریں اور Save دبائیں۔</string>
     <string name="manual_open_settings">سیٹنگز کھولیں</string>

@@ -12,7 +12,8 @@ public final class Prefs {
     private static final String FILE = "dns";
     private static final String DEBUG_FILE = "dns_debug";
 
-    public static final String KEY_PROFILE = "profile";
+    public static final String KEY_PROFILE = "profile"; // legacy catalogue
+    public static final String KEY_PROFILE_V2 = "profile_v2";
     public static final String KEY_CUSTOM_HOST = "custom_host";
     public static final String KEY_THEME = "theme"; // "dark" (default) | "light"
     public static final String KEY_PENDING = "pending"; // "on" | "auto" | "off"
@@ -41,18 +42,15 @@ public final class Prefs {
     }
 
     public static int profile(Context c) {
-        int raw = get(c).getInt(KEY_PROFILE, DnsProfiles.DEFAULT_INDEX);
-        if (raw == DnsProfiles.CUSTOM_INDEX && DnsProfiles.isValidHostname(customHost(c))) {
-            return DnsProfiles.CUSTOM_INDEX;
+        SharedPreferences p = get(c);
+        if (p.contains(KEY_PROFILE_V2)) {
+            return DnsProfiles.clamp(p.getInt(KEY_PROFILE_V2, DnsProfiles.DEFAULT_INDEX));
         }
-        return DnsProfiles.clamp(raw);
+        return DnsProfiles.fromLegacyIndex(p.getInt(KEY_PROFILE, DnsProfiles.DEFAULT_INDEX));
     }
 
     public static void setProfile(Context c, int index) {
-        int save = (index == DnsProfiles.CUSTOM_INDEX)
-                ? DnsProfiles.CUSTOM_INDEX
-                : DnsProfiles.clamp(index);
-        get(c).edit().putInt(KEY_PROFILE, save).apply();
+        get(c).edit().putInt(KEY_PROFILE_V2, DnsProfiles.clamp(index)).apply();
     }
 
     public static String customHost(Context c) {
@@ -68,12 +66,7 @@ public final class Prefs {
     }
 
     public static String host(Context c) {
-        int idx = profile(c);
-        if (idx == DnsProfiles.CUSTOM_INDEX) {
-            String custom = DnsProfiles.normalizeHostname(customHost(c));
-            if (DnsProfiles.isValidHostname(custom)) return custom;
-        }
-        return DnsProfiles.host(idx);
+        return DnsProfiles.host(profile(c));
     }
 
     public static boolean isLightTheme(Context c) {

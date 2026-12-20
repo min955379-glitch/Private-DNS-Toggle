@@ -3,9 +3,9 @@ package com.ibrahim.privatednstoggle;
 import java.util.Locale;
 
 /** Pure-Java DNS profile catalogue (no Android dependencies, unit-testable).
- *  AdGuard DNS is the default (index 0). All built-in hostnames were verified
- *  against official provider docs / 2026 DoT measurements; discontinued
- *  Mullvad DNS and legacy dns.adguard.com are intentionally excluded. */
+ *  Short curated list (5 profiles); Ad Blocking (dns.adguard-dns.com) is the
+ *  default (index 0). Names only are displayed in the app dropdown while
+ *  hostnames remain hidden in the background. */
 public final class DnsProfiles {
     private DnsProfiles() {}
 
@@ -13,42 +13,27 @@ public final class DnsProfiles {
     public static final int DEFAULT_INDEX = 0;
 
     public static final String[] IDS = {
-        "adguard_default",
-        "adguard_family",
-        "adguard_unfiltered",
-        "cloudflare_fast",
-        "cloudflare_security",
-        "cloudflare_family",
-        "google",
-        "quad9",
-        "dns4eu_child_noads",
-        "controld_ads"
+        "ad_blocking",
+        "family_adult_blocking",
+        "fast_web_loading",
+        "all_tracking_blocking",
+        "security_malware_blocking"
     };
 
     public static final String[] HOSTS = {
-        "dns.adguard-dns.com",            // 0: AdGuard DNS (default)
-        "family.adguard-dns.com",         // 1: AdGuard Family
-        "unfiltered.adguard-dns.com",     // 2: AdGuard Non-filtering
-        "one.one.one.one",                // 3: Cloudflare Fast
-        "security.cloudflare-dns.com",    // 4: Cloudflare Security
-        "family.cloudflare-dns.com",      // 5: Cloudflare Family
-        "dns.google",                     // 6: Google Public DNS
-        "dns.quad9.net",                  // 7: Quad9 Security
-        "child-noads.joindns4.eu",        // 8: DNS4EU Child + NoAds
-        "p2.freedns.controld.com"         // 9: Control D Ads & Tracking
+        "dns.adguard-dns.com",            // 0: Ad Blocking (default)
+        "family.adguard-dns.com",         // 1: Family / Adult Blocking
+        "one.one.one.one",                // 2: Fast Web Loading
+        "p2.freedns.controld.com",        // 3: Ads & Tracking Blocking
+        "dns.quad9.net"                   // 4: Security / Malware Blocking
     };
 
     public static final String[] TEST_URLS = {
         "https://adguard-dns.io/en/support/make_sure.html",
         "https://adguard-dns.io/en/support/make_sure.html",
-        "https://adguard-dns.io/en/support/make_sure.html",
         "https://1.1.1.1/help",
-        "https://1.1.1.1/help",
-        "https://1.1.1.1/help",
-        "https://dns.google/",
-        "https://quad9.net/",
-        "https://www.joindns4.eu/",
-        "https://controld.com/"
+        "https://controld.com/",
+        "https://quad9.net/"
     };
 
     public enum HostError {
@@ -61,6 +46,17 @@ public final class DnsProfiles {
     /** Clamp built-in profile index; corrupt values fall back to default. */
     public static int clamp(int index) {
         return (index < 0 || index >= HOSTS.length) ? DEFAULT_INDEX : index;
+    }
+
+    /** Map the pre-6.0.5 catalogue by hostname, never by the new positions. */
+    public static int fromLegacyIndex(int index) {
+        switch (index) {
+            case 1: return 1; // AdGuard Family
+            case 3: return 2; // Cloudflare
+            case 7: return 4; // Quad9
+            case 9: return 3; // Control D
+            default: return DEFAULT_INDEX; // removed or custom profile
+        }
     }
 
     public static boolean isCustomIndex(int index) { return index == CUSTOM_INDEX; }
