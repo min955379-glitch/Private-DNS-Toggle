@@ -28,7 +28,7 @@ payload = Path(sys.argv[1]).read_bytes()
 encoded = base64.b64encode(payload).decode('ascii')
 print('::notice::PDTAPK_META:%s:%s' % (len(payload), hashlib.sha256(payload).hexdigest()))
 print('::notice::PDTAPK_HASHES:' + ','.join(hashlib.sha256(encoded[i:i+3900].encode()).hexdigest()[:16] for i in range(0, len(encoded), 3900)))
-segment = int(5)
+segment = int(6)
 for index in range(segment * 8, (segment + 1) * 8):
     i = index * 3900
     if i >= len(encoded): break
