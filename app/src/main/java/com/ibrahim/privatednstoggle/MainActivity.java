@@ -42,8 +42,7 @@ public class MainActivity extends Activity {
 
     private TextView statusView;
     private TextView activeHostView;
-    private TextView directStatusView;
-    private TextView accStatusView;
+    private Button setupGuideButton;
     private LinearLayout warningsBox;
     private Spinner providerSpinner;
     private Spinner layerSpinner;
@@ -242,6 +241,7 @@ public class MainActivity extends Activity {
                 LayerMode selected = LayerMode.fromIndex(position);
                 if (selected != Prefs.layerMode(MainActivity.this)) {
                     Prefs.setLayerMode(MainActivity.this, selected);
+                    refresh();
                 }
             }
             @Override public void onNothingSelected(AdapterView<?> parent) { }
@@ -250,71 +250,14 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         content.addView(dnsCard, marginBottom(12));
 
-        // --- Your phone card ---
-        PhoneBrandMap.BrandProfile brand = PhoneBrandStore.currentBrand(this);
-        LinearLayout phoneCard = makeCard();
-        phoneCard.addView(makeSectionTitle(getString(R.string.section_phone)));
-
-        TextView deviceLine = new TextView(this);
-        deviceLine.setText(PhoneBrandStore.deviceSummary() + " · " + brand.skin);
-        deviceLine.setTextColor(text);
-        deviceLine.setTextSize(15);
-        deviceLine.setTypeface(deviceLine.getTypeface(), Typeface.BOLD);
-        phoneCard.addView(deviceLine);
-
-        TextView pathLine = new TextView(this);
-        pathLine.setText(getString(R.string.phone_path_label, brand.pathText()));
-        pathLine.setTextColor(secondary);
-        pathLine.setTextSize(13);
-        phoneCard.addView(pathLine, marginTop(6));
-
-        TextView adbLine = new TextView(this);
-        adbLine.setText(getString(R.string.phone_adb_label, brand.adbNote));
-        adbLine.setTextColor(secondary);
-        adbLine.setTextSize(13);
-        phoneCard.addView(adbLine, marginTop(4));
-
-        Button batteryBtn = makeButton(getString(R.string.btn_battery_guide), card, text, true);
-        batteryBtn.setOnClickListener(v -> showBatteryGuide(brand));
-        phoneCard.addView(batteryBtn, marginTop(10));
-        content.addView(phoneCard, marginBottom(12));
-
-        // --- 3-layer Setup card ---
-        LinearLayout setupCard = makeCard();
-        setupCard.addView(makeSectionTitle(getString(R.string.section_setup)));
-
-        directStatusView = new TextView(this);
-        directStatusView.setTextSize(14);
-        setupCard.addView(directStatusView);
-
-        Button wizardBtn = makeButton(getString(R.string.btn_setup_wizard), onBg, onText, false);
-        wizardBtn.setOnClickListener(v -> showSetupWizard(brand));
-        setupCard.addView(wizardBtn, marginTop(8));
-
-        accStatusView = new TextView(this);
-        accStatusView.setTextSize(14);
-        setupCard.addView(accStatusView, marginTop(14));
-
-        LinearLayout accBtns = new LinearLayout(this);
-        accBtns.setOrientation(LinearLayout.HORIZONTAL);
-        Button accBtn = makeButton(getString(R.string.btn_enable_accessibility), card, text, true);
-        accBtn.setOnClickListener(v -> DnsController.openAccessibilitySettings(this));
-        Button resetBtn = makeButton(getString(R.string.btn_reset_stuck), card, text, true);
-        resetBtn.setOnClickListener(v -> DnsAction.clearStuck(this));
-        accBtns.addView(accBtn, weightedLp(0, 4));
-        accBtns.addView(resetBtn, weightedLp(4, 0));
-        setupCard.addView(accBtns, marginTop(8));
-
-        TextView manualNote = new TextView(this);
-        manualNote.setText(R.string.layer_manual_note);
-        manualNote.setTextColor(secondary);
-        manualNote.setTextSize(12);
-        setupCard.addView(manualNote, marginTop(10));
-        content.addView(setupCard, marginBottom(12));
-
-        // --- Bottom Diagnostics & Updates card ---
+        // --- Setup, diagnostics and updates share one card. ---
         LinearLayout moreCard = makeCard();
         moreCard.addView(makeSectionTitle(getString(R.string.section_more)));
+
+        setupGuideButton = makeButton(getString(R.string.btn_setup_guide), onBg, onText, false);
+        setupGuideButton.setVisibility(View.GONE);
+        setupGuideButton.setOnClickListener(v -> showSetupGuide());
+        moreCard.addView(setupGuideButton, marginBottom(10));
 
         LinearLayout utilRow = new LinearLayout(this);
         utilRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -332,6 +275,11 @@ public class MainActivity extends Activity {
         utilRow.addView(debugBtn, weightedLp(0, 4));
         utilRow.addView(privacyBtn, weightedLp(4, 0));
         moreCard.addView(utilRow);
+
+        // Keep maintenance actions available without adding another card.
+        Button toolsBtn = makeButton(getString(R.string.btn_more_tools), card, text, true);
+        toolsBtn.setOnClickListener(v -> showMoreTools());
+        moreCard.addView(toolsBtn, marginTop(8));
 
         // Auto-update toggle (default ON): checks every 12h + on launch, installs automatically.
         LinearLayout autoRow = new LinearLayout(this);
@@ -397,23 +345,12 @@ public class MainActivity extends Activity {
 
         activeHostView.setText(Prefs.profileName(this));
 
-        boolean direct = DnsController.hasDirectPermission(this);
-        directStatusView.setText(direct
-                ? R.string.layer_direct_on : R.string.layer_direct_off);
-        directStatusView.setTextColor(direct ? okCol : warnCol);
-
-        boolean accOn = DnsController.isAccessibilityOn(this);
-        boolean accRun = DnsController.isAccessibilityRunning();
-        if (accOn && accRun) {
-            accStatusView.setText(R.string.layer_acc_running);
-            accStatusView.setTextColor(okCol);
-        } else if (accOn) {
-            accStatusView.setText(R.string.layer_acc_on_not_running);
-            accStatusView.setTextColor(errCol);
-        } else {
-            accStatusView.setText(R.string.layer_acc_off);
-            accStatusView.setTextColor(secondary);
-        }
+        boolean showSetup = SetupGuidePolicy.shouldShow(
+                DnsController.isSupported(), Prefs.layerMode(this),
+                DnsController.hasDirectPermission(this),
+                DnsController.isAccessibilityOn(this),
+                DnsController.isAccessibilityRunning());
+        setupGuideButton.setVisibility(showSetup ? View.VISIBLE : View.GONE);
 
         int curProfile = Prefs.profile(this);
         if (providerSpinner.getSelectedItemPosition() != curProfile) {
@@ -475,6 +412,33 @@ public class MainActivity extends Activity {
             box.addView(dismiss, marginTop(8));
         }
         warningsBox.addView(box, marginBottom(10));
+    }
+
+    private void showSetupGuide() {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.btn_setup_guide)
+                .setItems(R.array.layer_mode_names, (dialog, which) -> {
+                    if (LayerMode.fromIndex(which) == LayerMode.DIRECT) {
+                        showSetupWizard(PhoneBrandStore.currentBrand(this));
+                    } else {
+                        DnsController.openAccessibilitySettings(this);
+                    }
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    private void showMoreTools() {
+        String[] actions = {getString(R.string.btn_battery_guide),
+                getString(R.string.btn_reset_stuck)};
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.btn_more_tools)
+                .setItems(actions, (dialog, which) -> {
+                    if (which == 0) showBatteryGuide(PhoneBrandStore.currentBrand(this));
+                    else if (which == 1) DnsAction.clearStuck(this);
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
     }
 
     private void showSetupWizard(PhoneBrandMap.BrandProfile brand) {

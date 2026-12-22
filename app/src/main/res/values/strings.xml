@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Private DNS Toggle</string>
+    <string name="widget_status_off">DNS OFF</string>
     <string name="widget_label">Private DNS</string>
     <string name="widget_desc">Turn Private DNS on or off from your home screen.</string>
     <string name="accessibility_desc">Used only inside the Android Settings app to open Private DNS, choose Off, Automatic, or your DNS provider hostname, and tap Save. It reads no other apps and sends no data anywhere.</string>
@@ -133,7 +134,9 @@
     <string name="test_none">None</string>
     <string name="test_open_provider_page">Open provider check page</string>
 
-    <string name="section_more">Diagnostics &amp; updates</string>
+    <string name="section_more">Setup &amp; updates</string>
+    <string name="btn_setup_guide">Setup guide</string>
+    <string name="btn_more_tools">More tools</string>
     <string name="btn_check_updates">Check for updates</string>
     <string name="btn_copy_debug">Copy debug report</string>
     <string name="btn_privacy">Privacy</string>

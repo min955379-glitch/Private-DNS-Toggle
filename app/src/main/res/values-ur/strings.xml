@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">پرائیویٹ DNS ٹوگل</string>
+    <string name="widget_status_off">DNS OFF</string>
     <string name="widget_label">پرائیویٹ DNS</string>
     <string name="widget_desc">اپنی ہوم اسکرین سے پرائیویٹ DNS آن یا آف کریں۔</string>
     <string name="accessibility_desc">یہ سروس صرف اینڈرائیڈ سیٹنگز ایپ کے اندر پرائیویٹ DNS کھولنے، آپشن منتخب کرنے اور محفوظ کرنے کے لیے استعمال ہوتی ہے۔ یہ کسی دوسری ایپ کو نہیں پڑھتی اور کوئی ڈیٹا نہیں بھیجتی۔</string>
@@ -133,7 +134,9 @@
     <string name="test_none">کوئی نہیں</string>
     <string name="test_open_provider_page">فراہم کنندہ کا ٹیسٹ صفحہ کھولیں</string>
 
-    <string name="section_more">جانچ اور اپڈیٹس</string>
+    <string name="section_more">سیٹ اپ اور اپڈیٹس</string>
+    <string name="btn_setup_guide">سیٹ اپ گائیڈ</string>
+    <string name="btn_more_tools">مزید ٹولز</string>
     <string name="btn_check_updates">اپڈیٹ چیک کریں</string>
     <string name="btn_copy_debug">ڈیبگ رپورٹ کاپی کریں</string>
     <string name="btn_privacy">پرائیویسی</string>
