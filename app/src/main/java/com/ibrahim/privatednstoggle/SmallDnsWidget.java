@@ -22,7 +22,7 @@ public class SmallDnsWidget extends AppWidgetProvider {
                 ? R.string.widget_small_auto : state.isOff()
                 ? R.string.widget_status_off : R.string.widget_small_unknown));
         views.setInt(R.id.small_toggle, "setBackgroundResource", state.isOn()
-                ? (light ? R.drawable.btn_on_light : R.drawable.btn_on_dark)
+                ? (light ? R.drawable.widget_active_light : R.drawable.widget_active_dark)
                 : (light ? R.drawable.widget_idle_light : R.drawable.widget_idle_dark));
         views.setTextColor(R.id.small_toggle, c.getColor(state.isOn()
                 ? (light ? R.color.light_on_text : R.color.dark_on_text)

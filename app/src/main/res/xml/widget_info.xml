@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Widget shows the real Private DNS state plus 48dp ON/OFF buttons.
+<!-- Widget shows the real Private DNS state plus ON/OFF buttons.
      Default size matches 3x1 cells (minWidth 140dp, minHeight 80dp).
      Dark layout is initial/preview; DnsWidget swaps light when saved. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"

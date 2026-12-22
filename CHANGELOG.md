@@ -1,5 +1,10 @@
 # Changelog
 
+## v6.1.1 test revision (`versionCode 62`)
+
+- Polish the two widgets with softer shapes, clearer spacing, balanced controls and a centered refresh icon in both themes. Switching behavior and existing widget components are unchanged.
+- Direct and Accessibility switching were reported working by the user on the preceding test build; this widget revision still needs launcher testing.
+
 ## v6.1.0 test revision (`versionCode 61`) — pending device verification
 
 - Add one-shot DNS-over-TLS response measurement and manual refresh to the app and existing widget.

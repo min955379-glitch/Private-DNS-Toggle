@@ -7,27 +7,45 @@ import org.junit.Test;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
 
-/** Both themes retain the same RemoteViews-safe controls and receiver IDs. */
+/** Check both themes use RemoteViews-safe views and retain stable control IDs. */
 public class WidgetCompatibilityTest {
-    @Test public void layoutsUseFrameworkViewsAndKeepAllControls() throws Exception {
+    private Element layout(String name) throws Exception {
+        File file = new File("src/main/res/layout/" + name + ".xml");
+        if (!file.exists()) file = new File("app/" + file.getPath());
+        return DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file).getDocumentElement();
+    }
+
+    private Element find(Element root, String id) {
+        NodeList nodes = root.getElementsByTagName("*");
+        for (int i = 0; i < nodes.getLength(); i++) {
+            Element node = (Element) nodes.item(i);
+            assertTrue("Only RemoteViews-safe layout, text and image controls",
+                    node.getTagName().equals("LinearLayout") || node.getTagName().equals("TextView")
+                            || node.getTagName().equals("ImageView"));
+            if (node.getAttribute("android:id").equals("@+id/" + id)) return node;
+        }
+        fail("Missing widget control " + id);
+        return null;
+    }
+
+    @Test public void layoutsKeepBalancedControlsAndCenteredRefresh() throws Exception {
         for (String theme : new String[]{"dark", "light"}) {
-            File file = new File("src/main/res/layout/widget_layout_" + theme + ".xml");
-            if (!file.exists()) file = new File("app/" + file.getPath());
-            Element root = DocumentBuilderFactory.newInstance().newDocumentBuilder()
-                    .parse(file).getDocumentElement();
+            Element root = layout("widget_layout_" + theme);
             assertEquals("LinearLayout", root.getTagName());
-            NodeList nodes = root.getElementsByTagName("*");
-            boolean status = false, on = false, off = false;
-            for (int i = 0; i < nodes.getLength(); i++) {
-                Element node = (Element) nodes.item(i);
-                assertTrue("Only standard RemoteViews layouts and labels",
-                        node.getTagName().equals("LinearLayout") || node.getTagName().equals("TextView"));
-                String id = node.getAttribute("android:id");
-                if (id.equals("@+id/widget_status")) status = true;
-                if (id.equals("@+id/widget_on")) on = true;
-                if (id.equals("@+id/widget_off")) off = true;
+            for (String id : new String[]{"widget_status", "widget_latency", "widget_dot", "widget_refresh", "widget_on", "widget_off"}) {
+                assertNotNull(find(root, id));
             }
-            assertTrue(status && on && off);
+            Element on = find(root, "widget_on"), off = find(root, "widget_off");
+            assertEquals("0dp", on.getAttribute("android:layout_width"));
+            assertEquals(on.getAttribute("android:layout_width"), off.getAttribute("android:layout_width"));
+            assertEquals("1", on.getAttribute("android:layout_weight"));
+            assertEquals(on.getAttribute("android:layout_weight"), off.getAttribute("android:layout_weight"));
+            Element refresh = find(root, "widget_refresh");
+            assertEquals("ImageView", refresh.getTagName());
+            assertEquals("centerInside", refresh.getAttribute("android:scaleType"));
+            assertEquals("@string/refresh_latency", refresh.getAttribute("android:contentDescription"));
+            Element small = find(layout("widget_small_" + theme), "small_toggle");
+            assertEquals("uniform", small.getAttribute("android:autoSizeTextType"));
         }
     }
 }

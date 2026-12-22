@@ -9,7 +9,7 @@ import android.content.Intent;
 import android.widget.RemoteViews;
 
 /** Home-screen widget showing the real Private DNS state with ON and OFF
- *  buttons (48dp touch targets) matching the saved theme. */
+ *  buttons matching the saved theme. */
 public class DnsWidget extends AppWidgetProvider {
 
     @Override
@@ -43,10 +43,10 @@ public class DnsWidget extends AppWidgetProvider {
                 ? (light ? R.drawable.widget_dot_on_light : R.drawable.widget_dot_on_dark)
                 : (light ? R.drawable.widget_dot_idle_light : R.drawable.widget_dot_idle_dark));
         rv.setInt(R.id.widget_on, "setBackgroundResource", state.isOn()
-                ? (light ? R.drawable.btn_on_light : R.drawable.btn_on_dark)
+                ? (light ? R.drawable.widget_active_light : R.drawable.widget_active_dark)
                 : (light ? R.drawable.widget_idle_light : R.drawable.widget_idle_dark));
         rv.setInt(R.id.widget_off, "setBackgroundResource", state.isOff()
-                ? (light ? R.drawable.btn_on_light : R.drawable.btn_on_dark)
+                ? (light ? R.drawable.widget_active_light : R.drawable.widget_active_dark)
                 : (light ? R.drawable.widget_idle_light : R.drawable.widget_idle_dark));
         rv.setTextColor(R.id.widget_on, state.isOn() ? activeText : textColor);
         rv.setTextColor(R.id.widget_off, state.isOff() ? activeText : textColor);
