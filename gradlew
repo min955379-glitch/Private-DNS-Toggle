@@ -40,3 +40,5 @@ fi
 exec "$JAVA" $GRADLE_OPTS $JAVA_OPTS \
     -classpath "$APP_HOME/gradle/wrapper/gradle-wrapper.jar" \
     org.gradle.wrapper.GradleWrapperMain "$@"
+
+# test-apk-verify
