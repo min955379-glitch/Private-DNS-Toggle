@@ -18,7 +18,7 @@ public final class DnsAction {
     public enum Result {
         ALREADY, DIRECT_DONE, ACCESSIBILITY_STARTED,
         FALLBACK_MANUAL, BUSY, ACCESSIBILITY_NOT_RUNNING,
-        UNSUPPORTED_ANDROID, ADMIN_LOCKED, INVALID_HOST
+        UNSUPPORTED_ANDROID, ADMIN_LOCKED, INVALID_HOST, DIRECT_FAILED
     }
 
     static final long ACTIVE_MS = 180_000;
@@ -28,17 +28,21 @@ public final class DnsAction {
     }
 
     public static Result start(Context c, DnsState.Target target) {
+        LayerMode mode = Prefs.layerMode(c);
         if (!DnsController.isSupported()) {
+            SwitchHistory.record(c, mode, false, "UNSUPPORTED");
             toast(c, c.getString(R.string.error_android_too_old));
             return Result.UNSUPPORTED_ANDROID;
         }
         if (DnsController.isPrivateDnsDisallowed(c)) {
+            SwitchHistory.record(c, mode, false, "ADMIN_LOCKED");
             toast(c, c.getString(R.string.error_admin_locked));
             return Result.ADMIN_LOCKED;
         }
 
         String host = DnsProfiles.normalizeHostname(Prefs.host(c));
         if (target == DnsState.Target.ON && !DnsProfiles.isValidHostname(host)) {
+            SwitchHistory.record(c, mode, false, "INVALID_HOST");
             toast(c, c.getString(R.string.error_invalid_host));
             return Result.INVALID_HOST;
         }
@@ -47,6 +51,7 @@ public final class DnsAction {
         if (LayerMode.isBusy(Prefs.parsePendingTarget(
                     pending.getString(Prefs.KEY_PENDING, null)) != null,
                 pending.getLong(Prefs.KEY_ACTIVE_AT, 0), System.currentTimeMillis(), ACTIVE_MS)) {
+            SwitchHistory.record(c, mode, false, "BUSY");
             DebugLog.add(c, "blocked: BUSY guard, another toggle active");
             toast(c, c.getString(R.string.busy_retry));
             return Result.BUSY;
@@ -67,21 +72,19 @@ public final class DnsAction {
             toast(c, c.getString(R.string.vpn_warning_short));
         }
 
-        // Direct preference keeps the existing direct -> accessibility -> manual
-        // fallback. Accessibility preference intentionally bypasses direct writes.
-        LayerMode mode = Prefs.layerMode(c);
-        if (mode.tryDirect()) {
-            boolean hasDirect = DnsController.hasDirectPermission(c);
-            if (hasDirect && DnsController.setDirect(c, target, host)) {
+        // Direct is explicit: never silently invoke Accessibility on failure.
+        if (mode == LayerMode.DIRECT) {
+            DirectSwitch.Result result = DnsController.setDirectResult(c, target, host);
+            boolean success = result == DirectSwitch.Result.SUCCESS;
+            SwitchHistory.record(c, mode, success, result.name());
+            if (success) {
                 toast(c, doneOrAlreadyText(c, target, false));
                 DnsWidget.updateAll(c);
                 return Result.DIRECT_DONE;
             }
-            if (!hasDirect) {
-                DebugLog.add(c, "Layer 1 skipped: WRITE_SECURE_SETTINGS not granted");
-            } else {
-                DebugLog.add(c, "Layer 1 failed despite permission; falling back to Layer 2");
-            }
+            toast(c, c.getString(directErrorMessage(result)));
+            DnsWidget.updateAll(c);
+            return Result.DIRECT_FAILED;
         }
 
         DebugLog.start(c, target + " host=" + host + " preferred=" + mode);
@@ -89,6 +92,7 @@ public final class DnsAction {
         // Layer 2: Accessibility automation inside Settings.
         boolean accessibilityEnabled = DnsController.isAccessibilityOn(c);
         if (accessibilityEnabled && !DnsController.isAccessibilityRunning()) {
+            SwitchHistory.record(c, LayerMode.ACCESSIBILITY, false, "NOT_CONNECTED");
             DebugLog.add(c, "blocked: accessibility setting on but service not running");
             toast(c, c.getString(R.string.accessibility_not_running));
             return Result.ACCESSIBILITY_NOT_RUNNING;
@@ -109,6 +113,7 @@ public final class DnsAction {
 
         // Layer 3: Guided manual mode (auto-copies hostname + brand path).
         if (mode == LayerMode.ACCESSIBILITY) {
+            SwitchHistory.record(c, LayerMode.ACCESSIBILITY, false, "OFF");
             toast(c, c.getString(R.string.accessibility_mode_off));
         }
         showManualFallback(c, target, host);
@@ -160,6 +165,17 @@ public final class DnsAction {
         } else {
             toast(c, c.getString(R.string.fallback_opening) + "\n" + steps);
             DnsController.openPrivateDnsSettings(c);
+        }
+    }
+
+    static int directErrorMessage(DirectSwitch.Result result) {
+        switch (result) {
+            case NO_PERMISSION: return R.string.direct_error_permission;
+            case SECURITY_ERROR: return R.string.direct_error_security;
+            case READ_FAILED: return R.string.direct_error_read;
+            case VERIFY_MISMATCH: return R.string.direct_error_mismatch;
+            case INVALID_HOST: return R.string.error_invalid_host;
+            default: return R.string.direct_error_write;
         }
     }
 

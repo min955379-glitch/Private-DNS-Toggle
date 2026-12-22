@@ -44,7 +44,8 @@ public final class DnsController {
                     c.getContentResolver(), DnsState.KEY_SPECIFIER);
             return new DnsState(mode, specifier);
         } catch (Exception e) {
-            return new DnsState(null, null);
+            // A failed read is not evidence that Android is in Automatic mode.
+            return new DnsState("unreadable", null);
         }
     }
 
@@ -69,49 +70,22 @@ public final class DnsController {
                 == PackageManager.PERMISSION_GRANTED;
     }
 
-    /** Layer 1: write Private DNS directly and verify by reading it back. */
-    public static boolean setDirect(Context c, DnsState.Target target, String host) {
-        if (!isSupported() || !hasDirectPermission(c)) return false;
-        String cleanHost = DnsProfiles.normalizeHostname(host);
-        if (target == DnsState.Target.ON && !DnsProfiles.isValidHostname(cleanHost)) {
-            return false;
-        }
-        try {
-            if (target == DnsState.Target.ON) {
-                // Specifier first, then mode, so Android never sees hostname mode empty.
-                if (!Settings.Global.putString(c.getContentResolver(),
-                        DnsState.KEY_SPECIFIER, cleanHost)) {
-                    DebugLog.add(c, "Layer 1 putString specifier returned false");
-                    return false;
-                }
-                if (!Settings.Global.putString(c.getContentResolver(),
-                        DnsState.KEY_MODE, DnsState.VALUE_HOSTNAME)) {
-                    DebugLog.add(c, "Layer 1 putString mode=hostname returned false");
-                    return false;
-                }
-            } else if (target == DnsState.Target.AUTOMATIC) {
-                if (!Settings.Global.putString(c.getContentResolver(),
-                        DnsState.KEY_MODE, DnsState.VALUE_AUTOMATIC)) {
-                    DebugLog.add(c, "Layer 1 putString mode=opportunistic returned false");
-                    return false;
-                }
-            } else {
-                if (!Settings.Global.putString(c.getContentResolver(),
-                        DnsState.KEY_MODE, DnsState.VALUE_OFF)) {
-                    DebugLog.add(c, "Layer 1 putString mode=off returned false");
-                    return false;
-                }
+    /** Write Private DNS directly, and report the actual read-back result. */
+    static DirectSwitch.Result setDirectResult(Context c, DnsState.Target target, String host) {
+        if (!isSupported()) return DirectSwitch.Result.WRITE_REJECTED;
+        DirectSwitch.Result result = DirectSwitch.execute(new DirectSwitch.Backend() {
+            @Override public boolean permissionGranted() { return hasDirectPermission(c); }
+            @Override public boolean write(String key, String value) {
+                return Settings.Global.putString(c.getContentResolver(), key, value);
             }
-        } catch (RuntimeException e) {
-            DebugLog.add(c, "Layer 1 exception: " + e.getClass().getSimpleName());
-            return false;
-        }
-        DnsState after = readState(c);
-        boolean ok = after.verify(target, cleanHost);
-        if (!ok) {
-            DebugLog.add(c, "Layer 1 verify mismatch: " + after.describe());
-        }
-        return ok;
+            @Override public DnsState read() { return readState(c); }
+        }, target, host);
+        DebugLog.add(c, "Direct result: " + result);
+        return result;
+    }
+
+    public static boolean setDirect(Context c, DnsState.Target target, String host) {
+        return setDirectResult(c, target, host) == DirectSwitch.Result.SUCCESS;
     }
 
     public static boolean setDirect(Context c, boolean on, String host) {

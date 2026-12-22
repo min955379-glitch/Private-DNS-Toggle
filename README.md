@@ -13,7 +13,7 @@ https://github.com/min955379-glitch/Private-DNS-Toggle/releases/latest
 ## Features (v6.1)
 
 - Five name-only provider choices: Ad Blocking, Family / Adult Blocking, Fast Web Loading, All Tracking Blocking, and Security / Malware Blocking. A choice is applied only when ON is tapped; no filter can guarantee blocking everything.
-- Direct, Accessibility and guided manual switching, with ON, Automatic and OFF. Existing permissions and provider selections remain in place when upgrading.
+- Direct, Accessibility and guided manual switching, with ON, Automatic and OFF. Direct requires `WRITE_SECURE_SETTINGS`; failures are reported and never silently fall back to Accessibility. Settings shows permission, service connection and the last verified switch result per method. Existing permissions and provider selections remain in place when upgrading.
 - The screen and original resizable widget show the configured provider and a DNS-over-TLS response measurement. The original widget retains its component and size; a separate compact one-button widget is also available.
 - **Refresh** starts a one-shot measurement, with no periodic widget polling. Green is 0–100 ms, yellow 101–200 ms and red above 200 ms or no result. OFF and Automatic do not show provider latency.
 - **Test my DNS**, the provider check page, setup guide, updates, privacy and tools remain available. Updates, privacy, debug report and More tools are under the settings gear.
@@ -43,6 +43,9 @@ For an active designated provider, the app resolves its hostname, opens a certif
    ```
    pm grant com.ibrahim.privatednstoggle android.permission.WRITE_SECURE_SETTINGS
    ```
+
+### Option C: Termux wireless debugging (Android 11+)
+Install Termux from a trusted source and run `pkg install android-tools`. On the phone, enable Developer options and Wireless debugging. Use `adb pair` with the address and **pairing** port shown under Pair device with pairing code, then `adb connect` using the separate address and **connection** port on the Wireless debugging screen. Run the `adb shell pm grant …` command shown in the app’s Direct setup guide, which uses the installed package name. Return to the app to verify permission. Wireless debugging may be limited by the phone or network.
 
 > **Xiaomi / Redmi / POCO:** Also enable **USB debugging (Security settings)** in Developer options.
 > **Oppo / realme / OnePlus:** If permission grant fails, enable **Disable permission monitoring** in Developer options.

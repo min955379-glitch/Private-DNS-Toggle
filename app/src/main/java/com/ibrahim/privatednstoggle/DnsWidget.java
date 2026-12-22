@@ -39,9 +39,9 @@ public class DnsWidget extends AppWidgetProvider {
         boolean light = Prefs.isLightTheme(c);
         int textColor = c.getColor(light ? R.color.light_text : R.color.dark_text);
         int activeText = c.getColor(light ? R.color.light_on_text : R.color.dark_on_text);
-        rv.setTextColor(R.id.widget_dot, c.getColor(state.isOn()
-                ? (light ? R.color.light_ok : R.color.dark_ok)
-                : (light ? R.color.light_secondary : R.color.dark_secondary)));
+        rv.setInt(R.id.widget_dot, "setBackgroundResource", state.isOn()
+                ? (light ? R.drawable.widget_dot_on_light : R.drawable.widget_dot_on_dark)
+                : (light ? R.drawable.widget_dot_idle_light : R.drawable.widget_dot_idle_dark));
         rv.setInt(R.id.widget_on, "setBackgroundResource", state.isOn()
                 ? (light ? R.drawable.btn_on_light : R.drawable.btn_on_dark)
                 : (light ? R.drawable.widget_idle_light : R.drawable.widget_idle_dark));
@@ -76,11 +76,12 @@ public class DnsWidget extends AppWidgetProvider {
             String name = WidgetStatus.activeProviderName(state,
                     c.getResources().getStringArray(R.array.profile_names),
                     c.getString(R.string.other_dns_provider));
-            return c.getString(R.string.status_on, name);
+            return name;
         }
         if (state.mode == DnsState.Mode.UNKNOWN) {
             return c.getString(R.string.status_unknown, "?");
         }
+        if (state.isAutomatic()) return c.getString(R.string.widget_small_auto);
         return DnsController.statusText(c, state);
     }
 
