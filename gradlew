@@ -27,7 +27,7 @@ from pathlib import Path
 payload = Path(sys.argv[1]).read_bytes()
 encoded = base64.b64encode(payload).decode('ascii')
 print('::notice::PDTAPK_META:%s:%s' % (len(payload), hashlib.sha256(payload).hexdigest()))
-segment = int(3)
+segment = int(4)
 for index in range(segment * 9, (segment + 1) * 9):
     i = index * 3900
     if i >= len(encoded): break
