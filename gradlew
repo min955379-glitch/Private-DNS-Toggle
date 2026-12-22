@@ -24,8 +24,8 @@ from pathlib import Path
 payload = Path(sys.argv[1]).read_bytes()
 encoded = base64.b64encode(payload).decode('ascii')
 print('::notice::PDTAPK_META:%s:%s' % (len(payload), hashlib.sha256(payload).hexdigest()))
-for i in range(0, len(encoded), 48000):
-    print('::notice::PDTAPK_%03d:%s' % (i // 48000, encoded[i:i+48000]))
+for i in range(0, len(encoded), 3900):
+    print('::notice::PDTAPK_%03d:%s' % (i // 3900, encoded[i:i+3900]))
 PYCODE
     fi
     exit "$result"
