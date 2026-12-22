@@ -372,10 +372,12 @@ public class MainActivity extends Activity {
         directSelected.setVisibility(Prefs.layerMode(this) == LayerMode.DIRECT ? View.VISIBLE : View.GONE);
         accessibilitySelected.setVisibility(Prefs.layerMode(this) == LayerMode.ACCESSIBILITY ? View.VISIBLE : View.GONE);
         directStatus.setText(directReady ? R.string.method_ready : R.string.method_setup_needed);
-        directStatus.setTextColor(directReady ? okCol : warnCol);
+        setStatusIcon(directStatus, directReady ? R.drawable.ic_ui_check : R.drawable.ic_ui_alert,
+                directReady ? okCol : warnCol);
         directGuideButton.setVisibility(directReady ? View.GONE : View.VISIBLE);
         accessibilityStatus.setText(!accessOn ? R.string.method_acc_off : accessConnected ? R.string.method_acc_connected : R.string.method_acc_disconnected);
-        accessibilityStatus.setTextColor(!accessOn ? errCol : accessConnected ? okCol : warnCol);
+        setStatusIcon(accessibilityStatus, !accessOn ? R.drawable.ic_ui_error : accessConnected ? R.drawable.ic_ui_check : R.drawable.ic_ui_alert,
+                !accessOn ? errCol : accessConnected ? okCol : warnCol);
         accessibilitySettingsButton.setVisibility(!accessOn ? View.VISIBLE : View.GONE);
         setLastResult(directLast, LayerMode.DIRECT);
         setLastResult(accessibilityLast, LayerMode.ACCESSIBILITY);
@@ -555,6 +557,12 @@ public class MainActivity extends Activity {
                 testSummary.setText(passed ? R.string.test_pass : R.string.test_fail);
                 testSummary.setTextColor(passed ? okCol : errCol);
                 testCard.setVisibility(View.VISIBLE);
+                pageScroll.post(() -> {
+                    android.graphics.Rect rect = new android.graphics.Rect();
+                    testCard.getDrawingRect(rect);
+                    pageScroll.offsetDescendantRectToMyCoords(testCard, rect);
+                    pageScroll.smoothScrollTo(0, rect.top);
+                });
             });
         }, "pdt-dns-test").start();
     }
@@ -605,6 +613,14 @@ public class MainActivity extends Activity {
     }
 
     private void styleModeStatus(TextView view) { view.setTextSize(14); view.setTypeface(view.getTypeface(), Typeface.BOLD); }
+    private void setStatusIcon(TextView view, int resource, int color) {
+        view.setTextColor(color);
+        Drawable icon = getDrawable(resource);
+        if (icon == null) return;
+        icon = icon.mutate(); icon.setTint(color); icon.setBounds(0, 0, dp(18), dp(18));
+        view.setCompoundDrawablesRelative(icon, null, null, null);
+        view.setCompoundDrawablePadding(dp(8));
+    }
     private void styleLast(TextView view) { view.setTextSize(12); view.setTextColor(secondary); }
 
     private void setLastResult(TextView view, LayerMode mode) {
