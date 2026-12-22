@@ -39,14 +39,22 @@ final class LatencyStore {
         String network = state.isOn() ? networkKey(net) : "";
         boolean changed = !host.equals(p.getString("host", ""))
                 || !network.equals(p.getString("network", ""));
-        if (!force && !changed) return;
+        JobScheduler scheduler = (JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+        if (!force && !changed) {
+            // Recover a pending marker left behind if Android removed/killed its job.
+            if (host.isEmpty() || network.isEmpty() || p.getLong("ms", PENDING) != PENDING
+                    || scheduler == null || scheduler.getPendingJob(JOB_ID) != null) return;
+        }
         int generation = p.getInt("generation", 0) + 1;
         p.edit().putString("host", host).putString("network", network)
                 .putLong("ms", host.isEmpty() ? PENDING : net == null ? NO_REPLY : PENDING)
                 .putInt("generation", generation).apply();
-        JobScheduler scheduler = (JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
         if (scheduler != null) scheduler.cancel(JOB_ID);
-        if (host.isEmpty() || net == null || scheduler == null) return;
+        if (host.isEmpty() || net == null) return;
+        if (scheduler == null) {
+            p.edit().putLong("ms", NO_REPLY).apply();
+            return;
+        }
         PersistableBundle extras = new PersistableBundle();
         extras.putString("host", host); extras.putString("network", network);
         extras.putInt("generation", generation);

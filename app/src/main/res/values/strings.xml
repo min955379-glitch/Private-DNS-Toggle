@@ -184,7 +184,7 @@
     <string name="dns_list_description">Choose a provider; it is applied when you tap ON. Filtering is not guaranteed.</string>
     <string name="refresh_latency">Refresh</string>
     <string name="latency_pending">Measuring…</string>
-    <string name="latency_no_reply">No reply</string>
+    <string name="latency_no_reply">No result</string>
     <string name="latency_ms">%1$d ms</string>
     <string name="widget_small_label">Private DNS compact</string>
     <string name="widget_small_desc">One button to turn Private DNS on or off.</string>

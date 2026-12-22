@@ -184,7 +184,7 @@
     <string name="dns_list_description">فراہم کنندہ منتخب کریں؛ ON دبانے پر لاگو ہوگا۔ فلٹرنگ کی ضمانت نہیں۔</string>
     <string name="refresh_latency">دوبارہ جانچیں</string>
     <string name="latency_pending">جانچ جاری ہے…</string>
-    <string name="latency_no_reply">جواب نہیں</string>
+    <string name="latency_no_reply">نتیجہ دستیاب نہیں</string>
     <string name="latency_ms">%1$d ملی سیکنڈ</string>
     <string name="widget_small_label">مختصر پرائیویٹ DNS</string>
     <string name="widget_small_desc">پرائیویٹ DNS آن یا آف کرنے کا ایک بٹن۔</string>
