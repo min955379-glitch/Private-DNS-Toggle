@@ -100,7 +100,9 @@ public class DnsAccessibilityService extends AccessibilityService {
      *  widget-broadcast launches. */
     static boolean openSettingsOrFallback(android.content.Context c) {
         DnsAccessibilityService svc = instance;
-        return DnsController.openPrivateDnsSettings(svc != null ? svc : c);
+        boolean opened = DnsController.openPrivateDnsSettings(svc != null ? svc : c);
+        if (svc != null) svc.handler.post(svc::beginPendingRun);
+        return opened;
     }
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -126,10 +128,59 @@ public class DnsAccessibilityService extends AccessibilityService {
     private boolean clipboardModified;
     private long writeTickScheduledAt;
 
+    private final Runnable timeoutRunnable = () -> {
+        SharedPreferences p = Prefs.get(this);
+        if (!stoppedThisRun && p.getLong(Prefs.KEY_PENDING_AT, 0) == runStartedAt
+                && Prefs.parsePendingTarget(p.getString(Prefs.KEY_PENDING, null)) != null) {
+            DebugLog.add(this, "timeout without verifying target");
+            stopFailed(R.string.auto_timeout);
+        }
+    };
+
     private final Runnable tickRunnable = () -> {
-        if (pendingTarget() == null) return;
+        writeTickScheduledAt = 0;
+        if (pendingTarget() == null || stoppedThisRun) return;
         step();
     };
+
+    /** Start even if an OEM Settings screen emits no accessibility event. */
+    private void beginPendingRun() {
+        if (pendingTarget() == null) return;
+        prepareRun();
+        if (!stoppedThisRun && writeTickScheduledAt == 0) scheduleTick(250);
+    }
+
+    private void prepareRun() {
+        SharedPreferences p = Prefs.get(this);
+        long started = p.getLong(Prefs.KEY_PENDING_AT, 0);
+        if (started == runStartedAt) return;
+        runStartedAt = started;
+        lastActionAt = 0;
+        optionRetryAfter = 0;
+        writeRetryAfter = 0;
+        navRetryAfter = 0;
+        saveVerifyCount = 0;
+        navScrolls = 0;
+        optionAttempts = 0;
+        saveSearches = 0;
+        searchStage = 0;
+        searchKeywordUsed = "";
+        saveClicked = false;
+        backSaveTried = false;
+        dumpedOnce = false;
+        stoppedThisRun = false;
+        openedRootSettings = false;
+        visitedNav.clear();
+        writeSession = null;
+        writeTickScheduledAt = 0;
+        restoreClipboardNow();
+        handler.removeCallbacks(tickRunnable);
+        handler.removeCallbacks(timeoutRunnable);
+        long remaining = AccessibilityRunPolicy.remainingMillis(started, System.currentTimeMillis());
+        handler.postDelayed(timeoutRunnable, remaining);
+        DebugLog.add(this, "service accepted run target=" + pendingTarget()
+                + " host=" + p.getString(Prefs.KEY_PENDING_HOST, ""));
+    }
 
     private float density() {
         return getResources().getDisplayMetrics().density;
@@ -144,6 +195,7 @@ public class DnsAccessibilityService extends AccessibilityService {
         super.onServiceConnected();
         instance = this;
         DebugLog.add(this, "accessibility service connected");
+        beginPendingRun();
     }
 
     @Override
@@ -174,38 +226,8 @@ public class DnsAccessibilityService extends AccessibilityService {
         DnsState.Target target = pendingTarget();
         if (target == null) return;
 
-        long started = p.getLong(Prefs.KEY_PENDING_AT, 0);
-        if (started != runStartedAt) {
-            runStartedAt = started;
-            lastActionAt = 0;
-            optionRetryAfter = 0;
-            writeRetryAfter = 0;
-            navRetryAfter = 0;
-            saveVerifyCount = 0;
-            navScrolls = 0;
-            optionAttempts = 0;
-            saveSearches = 0;
-            searchStage = 0;
-            searchKeywordUsed = "";
-            saveClicked = false;
-            backSaveTried = false;
-            dumpedOnce = false;
-            stoppedThisRun = false;
-            openedRootSettings = false;
-            visitedNav.clear();
-            writeSession = null;
-            writeTickScheduledAt = 0;
-            restoreClipboardNow();
-            DebugLog.add(this, "service accepted run target=" + target
-                    + " host=" + p.getString(Prefs.KEY_PENDING_HOST, "")
-                    + " pkg=" + pkg);
-        }
+        prepareRun();
         if (stoppedThisRun) return;
-        if (System.currentTimeMillis() - started > 45_000) {
-            DebugLog.add(this, "timeout after 45s without verifying target");
-            stopFailed(R.string.auto_timeout);
-            return;
-        }
         long now = System.currentTimeMillis();
         if (saveClicked) {
             String host = p.getString(Prefs.KEY_PENDING_HOST, Prefs.host(this));
@@ -259,7 +281,10 @@ public class DnsAccessibilityService extends AccessibilityService {
         }
 
         List<AccessibilityNodeInfo> rawRoots = collectRoots();
-        if (rawRoots.isEmpty()) return;
+        if (rawRoots.isEmpty()) {
+            scheduleTick(300);
+            return;
+        }
         List<DialogLogic.Node> roots = new ArrayList<>();
         for (int i = 0; i < rawRoots.size(); i++) {
             roots.add(wrap(rawRoots.get(i), null, i));
@@ -899,20 +924,30 @@ public class DnsAccessibilityService extends AccessibilityService {
                 for (AccessibilityWindowInfo w : windows) {
                     if (w == null) continue;
                     AccessibilityNodeInfo root = w.getRoot();
-                    if (root != null) out.add(root);
+                    if (isSettingsRoot(root)) out.add(root);
                 }
             }
         } catch (Exception ignored) {}
         if (out.isEmpty()) {
             AccessibilityNodeInfo r = getRootInActiveWindow();
-            if (r != null) out.add(r);
+            if (isSettingsRoot(r)) out.add(r);
         }
         return out;
     }
 
+    private boolean isSettingsRoot(AccessibilityNodeInfo root) {
+        if (root == null || root.getPackageName() == null) return false;
+        return isSettingsPackage(root.getPackageName().toString());
+    }
+
+    static boolean isSettingsPackage(String name) {
+        return name != null && SETTINGS_PACKAGES.contains(name);
+    }
+
     private void stopFailed(int msgRes) {
         stoppedThisRun = true;
-        DnsState.Target t = pendingTarget();
+        DnsState.Target t = Prefs.parsePendingTarget(
+                Prefs.get(this).getString(Prefs.KEY_PENDING, null));
         String host = Prefs.get(this).getString(Prefs.KEY_PENDING_HOST, Prefs.host(this));
         finishRun(getString(msgRes), false);
         if (t != null) {
@@ -922,6 +957,8 @@ public class DnsAccessibilityService extends AccessibilityService {
 
     private void finishRun(String toastMsg, boolean goHome) {
         handler.removeCallbacks(tickRunnable);
+        handler.removeCallbacks(timeoutRunnable);
+        writeTickScheduledAt = 0;
         restoreClipboardLater(300);
         Prefs.get(this).edit()
                 .remove(Prefs.KEY_PENDING)
