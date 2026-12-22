@@ -2,7 +2,6 @@ package com.ibrahim.privatednstoggle;
 
 import android.app.job.JobParameters;
 import android.app.job.JobService;
-import android.content.Intent;
 import android.net.Network;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -21,7 +20,7 @@ public class LatencyJobService extends JobService {
             if (!running.remove(params, Boolean.TRUE)) return;
             if (LatencyStore.publish(this, host, network, generation, ms)) {
                 DnsWidget.updateAll(this);
-                sendBroadcast(new Intent(LatencyStore.ACTION_UPDATED).setPackage(getPackageName()));
+                LatencyStore.notifyUpdated();
             }
             jobFinished(params, false);
         }, "pdt-dns-latency").start();

@@ -3,10 +3,6 @@ package com.ibrahim.privatednstoggle;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ClipData;
-import android.content.BroadcastReceiver;
-import android.content.Context;
-import android.content.Intent;
-import android.content.IntentFilter;
 import android.content.ClipboardManager;
 import android.graphics.Color;
 import android.net.ConnectivityManager;
@@ -69,8 +65,8 @@ public class MainActivity extends Activity {
         @Override public void onAvailable(Network network) { changed(); }
         @Override public void onLost(Network network) { changed(); }
     };
-    private final BroadcastReceiver latencyReceiver = new BroadcastReceiver() {
-        @Override public void onReceive(Context context, Intent intent) { refresh(); }
+    private final Runnable latencyListener = () -> {
+        if (foreground && !isFinishing() && !isDestroyed()) refresh();
     };
 
     private static volatile boolean foreground;
@@ -89,16 +85,11 @@ public class MainActivity extends Activity {
         Updater.check(this, false);
     }
 
-    // Pre-33 has no RECEIVER_NOT_EXPORTED flag; this package-scoped signal
-    // only refreshes locally read state and carries no trusted data.
-    @android.annotation.SuppressLint("UnspecifiedRegisterReceiverFlag")
     @Override
     protected void onResume() {
         super.onResume();
         foreground = true;
-        IntentFilter filter = new IntentFilter(LatencyStore.ACTION_UPDATED);
-        if (Build.VERSION.SDK_INT >= 33) registerReceiver(latencyReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
-        else registerReceiver(latencyReceiver, filter);
+        LatencyStore.setListener(latencyListener);
         ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
         if (cm != null) {
             try {
@@ -118,7 +109,7 @@ public class MainActivity extends Activity {
             if (cm != null) cm.unregisterNetworkCallback(networkCallback);
             networkCallbackRegistered = false;
         }
-        unregisterReceiver(latencyReceiver);
+        LatencyStore.setListener(null);
         super.onPause();
     }
 

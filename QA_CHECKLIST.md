@@ -177,3 +177,12 @@ Pro+; add NOTE 50 and any newly claimed brand before claiming support):
 - [ ] v5.4: Turn OFF clicks only the Off row, Save, verify, Home.
 - [ ] v5.4: with mode=off but hostname retained, Turn ON does NOT
       say "already ON"; debug log shows raw mode/specifier at start.
+
+## v6.1.0 physical-device release gate
+
+- Install over signed v6.0.9 without uninstalling; confirm saved provider, method, theme and the **existing** home-screen widget placement survive.
+- On Samsung S23 and Infinix HOT 10, test Direct and Accessibility ON/OFF/Automatic as available. Widget buttons must not open the app; check Accessibility returns home.
+- Resize the original widget to its smallest and largest allowed sizes; check both themes, English/Urdu, large fonts, status, latency, refresh and taps. Test the separate compact widget.
+- Check configured provider vs unapplied dropdown selection; check OFF and Automatic do not show provider latency. Test refresh, loss/change of network and a provider that cannot be reached. Results must not be attributed to a different provider or network.
+- Check Settings, updates, privacy, debug report, More tools, setup, test details and provider check page.
+- Record device model, Android and launcher versions, upgrade source, test results and any screenshots. **Do not merge or release while any check is failing or uncertain.**

@@ -17,6 +17,8 @@ import java.util.Locale;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import javax.net.ssl.SSLParameters;
 import javax.net.ssl.SSLSocket;
@@ -34,6 +36,12 @@ final class DnsOverTls {
                 thread.setDaemon(true);
                 return thread;
             });
+    private static final ScheduledThreadPoolExecutor DEADLINES = new ScheduledThreadPoolExecutor(1, r -> {
+        Thread thread = new Thread(r, "pdt-dns-deadline");
+        thread.setDaemon(true);
+        return thread;
+    });
+    static { DEADLINES.setRemoveOnCancelPolicy(true); }
     private DnsOverTls() { }
 
     static long measure(Context c, String expectedHost, Network expectedNetwork) {
@@ -60,27 +68,32 @@ final class DnsOverTls {
             byte[] query = DnsPacket.query(id, DnsPacket.queryName(RANDOM.nextLong()));
             for (int i = 0; i < Math.min(addresses.length, 2); i++) {
                 try (Socket plain = new Socket()) {
-                    expectedNetwork.bindSocket(plain);
-                    plain.connect(new InetSocketAddress(addresses[i], 853), TIMEOUT_MS);
-                    plain.setSoTimeout(TIMEOUT_MS);
-                    SSLSocketFactory factory = (SSLSocketFactory) SSLSocketFactory.getDefault();
-                    try (SSLSocket tls = (SSLSocket) factory.createSocket(plain, host, 853, true)) {
-                        tls.setSoTimeout(TIMEOUT_MS);
-                        SSLParameters params = tls.getSSLParameters();
-                        params.setEndpointIdentificationAlgorithm("HTTPS");
-                        tls.setSSLParameters(params);
-                        tls.startHandshake();
-                        DataOutputStream out = new DataOutputStream(tls.getOutputStream());
-                        DataInputStream in = new DataInputStream(tls.getInputStream());
-                        long start = System.nanoTime();
-                        out.writeShort(query.length); out.write(query); out.flush();
-                        int length = in.readUnsignedShort();
-                        if (length < 12 || length > 65535) throw new IOException("Bad DNS length");
-                        byte[] response = new byte[length];
-                        in.readFully(response);
-                        long ms = (System.nanoTime() - start + 500_000L) / 1_000_000L;
-                        if (DnsPacket.validResponse(response, id, query)) return ms;
-                    }
+                    ScheduledFuture<?> deadline = DEADLINES.schedule(() -> {
+                        try { plain.close(); } catch (IOException ignored) { }
+                    }, 10, TimeUnit.SECONDS);
+                    try {
+                        expectedNetwork.bindSocket(plain);
+                        plain.connect(new InetSocketAddress(addresses[i], 853), TIMEOUT_MS);
+                        plain.setSoTimeout(TIMEOUT_MS);
+                        SSLSocketFactory factory = (SSLSocketFactory) SSLSocketFactory.getDefault();
+                        try (SSLSocket tls = (SSLSocket) factory.createSocket(plain, host, 853, true)) {
+                            tls.setSoTimeout(TIMEOUT_MS);
+                            SSLParameters params = tls.getSSLParameters();
+                            params.setEndpointIdentificationAlgorithm("HTTPS");
+                            tls.setSSLParameters(params);
+                            tls.startHandshake();
+                            DataOutputStream out = new DataOutputStream(tls.getOutputStream());
+                            DataInputStream in = new DataInputStream(tls.getInputStream());
+                            long start = System.nanoTime();
+                            out.writeShort(query.length); out.write(query); out.flush();
+                            int length = in.readUnsignedShort();
+                            if (length < 12 || length > 65535) throw new IOException("Bad DNS length");
+                            byte[] response = new byte[length];
+                            in.readFully(response);
+                            long ms = (System.nanoTime() - start + 500_000L) / 1_000_000L;
+                            if (DnsPacket.validResponse(response, id, query)) return ms;
+                        }
+                    } finally { deadline.cancel(false); }
                 } catch (IOException ignored) { /* Try another resolved address. */ }
             }
         } catch (Exception ignored) { /* No usable network, DNS, or verified TLS. */ }

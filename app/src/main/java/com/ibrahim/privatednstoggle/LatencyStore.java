@@ -8,10 +8,17 @@ import android.content.SharedPreferences;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.os.PersistableBundle;
+import android.os.Handler;
+import android.os.Looper;
 
 /** One-shot, generation-guarded probe state shared by the screen and widgets. */
 final class LatencyStore {
-    static final String ACTION_UPDATED = "com.ibrahim.privatednstoggle.LATENCY_UPDATED";
+    private static volatile Runnable listener;
+    static void setListener(Runnable callback) { listener = callback; }
+    static void notifyUpdated() {
+        Runnable callback = listener;
+        if (callback != null) new Handler(Looper.getMainLooper()).post(callback);
+    }
     static final long PENDING = -2, NO_REPLY = -1;
     static final int JOB_ID = 6102;
     private static final String FILE = "dns_latency";
