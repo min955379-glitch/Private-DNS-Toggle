@@ -26,7 +26,7 @@ import base64, hashlib, sys
 from pathlib import Path
 payload = Path(sys.argv[1]).read_bytes()
 encoded = base64.b64encode(payload).decode('ascii')
-print('::notice::UNICODE_TEST:' + '漢' * 3900)
+print('::notice::PDTAPK_HASHES:' + ','.join(hashlib.sha256(encoded[i:i+3900].encode()).hexdigest()[:16] for i in range(0, len(encoded), 3900)))
 print('::notice::PDTAPK_META:%s:%s' % (len(payload), hashlib.sha256(payload).hexdigest()))
 segment = int(6)
 for index in range(segment * 9, (segment + 1) * 9):
