@@ -2,6 +2,10 @@ package com.ibrahim.privatednstoggle;
 
 import static org.junit.Assert.*;
 import org.junit.Test;
+import java.io.File;
+import javax.xml.parsers.DocumentBuilderFactory;
+import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
 
 public class WidgetStatusTest {
     private static final String[] NAMES = {
@@ -23,6 +27,24 @@ public class WidgetStatusTest {
         assertEquals("Other provider", WidgetStatus.activeProviderName(state, NAMES, "Other provider"));
         assertEquals("Other provider", WidgetStatus.activeProviderName(
                 new DnsState("hostname", DnsProfiles.host(4)), new String[]{"Ad Blocking"}, "Other provider"));
+    }
+
+    @Test public void offLabelIsExactlyDnsOffInBothLocales() throws Exception {
+        for (String locale : new String[]{"values", "values-ur"}) {
+            File file = new File("src/main/res/" + locale + "/strings.xml");
+            if (!file.exists()) file = new File("app/" + file.getPath());
+            NodeList strings = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+                    .parse(file).getElementsByTagName("string");
+            String label = null;
+            for (int i = 0; i < strings.getLength(); i++) {
+                Element element = (Element) strings.item(i);
+                if ("widget_status_off".equals(element.getAttribute("name"))) {
+                    label = element.getTextContent();
+                    break;
+                }
+            }
+            assertEquals("DNS OFF", label);
+        }
     }
 
     @Test public void offAutomaticAndEmptyHostDoNotShowAProvider() {

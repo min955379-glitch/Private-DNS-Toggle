@@ -46,6 +46,7 @@ public class DnsWidget extends AppWidgetProvider {
     /** Show the provider actually configured in Android, not an un-applied choice. */
     private static String statusText(Context c, DnsState state) {
         if (!DnsController.isSupported()) return c.getString(R.string.status_unsupported);
+        if (state.isOff()) return c.getString(R.string.widget_status_off);
         if (state.isOn()) {
             String name = WidgetStatus.activeProviderName(state,
                     c.getResources().getStringArray(R.array.profile_names),
