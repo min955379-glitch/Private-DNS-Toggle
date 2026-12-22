@@ -10,20 +10,18 @@ https://github.com/min955379-glitch/Private-DNS-Toggle/releases/latest
 > **Upgrading from v5.5 or older?**
 > Old v5.5 builds were signed with a temporary Android debug key. When v6.0 is published with a real release key, Android asks you to **uninstall the old app once**, then install v6.0. After that, every future update installs in place smoothly.
 
-## Features (v6.0)
+## Features (v6.1)
 
-- **10 verified DNS providers** (AdGuard DNS default, AdGuard Family, AdGuard Non-filtering, Cloudflare Fast / Security / Family, Google Public DNS, Quad9, DNS4EU Child + NoAds, Control D Ads & Tracking) — Mullvad DNS and legacy `dns.adguard.com` are excluded.
-- **Custom DNS** (NextDNS-friendly, e.g. `abc123.dns.nextdns.io`) with strict validation that blocks raw IP addresses (`1.1.1.1`), `https://`, ports, and spaces.
-- **3-layer switching engine**:
-  1. **Direct mode** (`WRITE_SECURE_SETTINGS`, one-time setup via PC ADB or no-PC Shizuku/LADB) — instant on any Android 9+ phone.
-  2. **Smart Accessibility backup** — Settings packages only, brand-aware navigation (`phone_settings_map.json`), Settings search fallback, non-blocking hostname entry, delayed clipboard restore.
-  3. **Guided manual mode** — zero permissions needed; copies the hostname automatically and shows your phone's exact menu path.
-- **Turn ON, Automatic, Turn OFF, and Test my DNS** (checks active Private DNS, DNS lookup speed, port 853 reachability, and VPN status).
-- **Your phone card** — detects your brand/model, menu path, ADB tip, and battery-saver keep-alive guide.
-- **Safety warnings** — Android 8 or older, VPN active, work profile / MDM / parental-control lock.
-- **Auto-updating self-updater** (default **ON**, toggle at bottom of screen) — checks on launch (1h cooldown) and every 12 hours via built-in `JobScheduler`, downloads direct `.apk` from GitHub Releases (`latest.json`), verifies SHA-256 and signing key, installs via `PackageInstaller` (`USER_ACTION_NOT_REQUIRED` on Android 12+), and reschedules itself after every update. *(Manual "Check for updates" button stays at the bottom too.)*
-- **Home-screen widget** (`3×1`, ON / OFF buttons, 48dp touch targets).
-- **Flat dark & light themes** + **English & Urdu (RTL)** + **Android 15/16 edge-to-edge** + large-font safe buttons.
+- Five name-only provider choices: Ad Blocking, Family / Adult Blocking, Fast Web Loading, All Tracking Blocking, and Security / Malware Blocking. A choice is applied only when ON is tapped; no filter can guarantee blocking everything.
+- Direct, Accessibility and guided manual switching, with ON, Automatic and OFF. Direct requires `WRITE_SECURE_SETTINGS`; failures are reported and never silently fall back to Accessibility. Settings shows permission, service connection and the last verified switch result per method. Existing permissions and provider selections remain in place when upgrading.
+- The screen and original resizable widget show the configured provider and a DNS-over-TLS response measurement. The original widget retains its component and size; a separate compact one-button widget is also available.
+- **Refresh** starts a one-shot measurement, with no periodic widget polling. Green is 0–100 ms, yellow 101–200 ms and red above 200 ms or no result. OFF and Automatic do not show provider latency.
+- **Test my DNS**, the provider check page, setup guide, updates, privacy and tools remain available. Updates, privacy, debug report and More tools are under the settings gear.
+- Light/dark themes and English/Urdu (RTL).
+
+### How latency is measured
+
+For an active designated provider, the app resolves its hostname, opens a certificate-verified TLS connection to port 853, and sends a DNS A query for a fresh random subdomain of `example.com`. The displayed time measures the query and complete response **after** TLS has connected, not DNS bootstrap or TLS setup. A valid NXDOMAIN is a response. The random name avoids an exact cached answer, but resolver caching of other data and network conditions can still affect the result. Your chosen resolver and, potentially, authoritative DNS infrastructure can observe this query and your network address. Probes run when the app or widget observes a change and on refresh; they do not run periodically. Android may delay background jobs. A failed bootstrap, connection, TLS verification, query, or response appears as no result; it does not identify the cause. A widget may show its last measurement until the next update or refresh, particularly after changes outside the app.
 
 ## Quick Setup (Direct mode — recommended)
 
@@ -36,7 +34,7 @@ https://github.com/min955379-glitch/Private-DNS-Toggle/releases/latest
    ```
    adb shell pm grant com.ibrahim.privatednstoggle android.permission.WRITE_SECURE_SETTINGS
    ```
-6. Reopen the app — **Layer 1 — Direct mode: ON** appears. You can turn USB debugging back off.
+6. Reopen the app, select **Direct** under Switching method, and verify that switching works. You can turn USB debugging back off.
 
 ### Option B: No PC (Shizuku / LADB over Wi-Fi)
 1. Install Shizuku: https://github.com/RikkaApps/Shizuku/releases
@@ -45,6 +43,9 @@ https://github.com/min955379-glitch/Private-DNS-Toggle/releases/latest
    ```
    pm grant com.ibrahim.privatednstoggle android.permission.WRITE_SECURE_SETTINGS
    ```
+
+### Option C: Termux wireless debugging (Android 11+)
+Install Termux from a trusted source and run `pkg install android-tools`. On the phone, enable Developer options and Wireless debugging. Use `adb pair` with the address and **pairing** port shown under Pair device with pairing code, then `adb connect` using the separate address and **connection** port on the Wireless debugging screen. Run the `adb shell pm grant …` command shown in the app’s Direct setup guide, which uses the installed package name. Return to the app to verify permission. Wireless debugging may be limited by the phone or network.
 
 > **Xiaomi / Redmi / POCO:** Also enable **USB debugging (Security settings)** in Developer options.
 > **Oppo / realme / OnePlus:** If permission grant fails, enable **Disable permission monitoring** in Developer options.
@@ -67,7 +68,7 @@ https://github.com/min955379-glitch/Private-DNS-Toggle/releases/latest
 
 ## Build & CI
 
-Workflow templates are stored in `docs/workflows/ci.yml` and `docs/workflows/release.yml` (copy them into `.github/workflows/` on GitHub.com — see [Signing Key & Release Guide](docs/SIGNING_KEY_GUIDE.md) Step 0). Once enabled:
+The active GitHub Actions workflows are in `.github/workflows/`:
 - Every push runs unit tests, Android Lint, and APK builds on GitHub Actions.
 - Merging a version bump in `app/build.gradle` into `main` (or pushing a `v*` tag / running manually) automatically builds, signs, and publishes `PrivateDnsToggle.apk` + `latest.json` to GitHub Releases.
 

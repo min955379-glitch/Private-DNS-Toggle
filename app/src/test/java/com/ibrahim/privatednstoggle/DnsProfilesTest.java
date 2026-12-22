@@ -41,9 +41,10 @@ public class DnsProfilesTest {
     }
 
     @Test public void dropdownNamesMatchHostOrderInBothLocales() throws Exception {
-        String[] expected = {"Ad Blocking", "Family / Adult Blocking", "Fast Web Loading",
-                "All Tracking Blocking", "Security / Malware Blocking"};
         for (String locale : new String[]{"values", "values-ur"}) {
+            String[] expected = locale.equals("values")
+                    ? new String[]{"Ad Blocking", "Family / Adult Blocking", "Fast Web Loading", "All Tracking Blocking", "Security / Malware Blocking"}
+                    : new String[]{"اشتہارات بلاک کریں", "خاندانی / بالغ مواد بلاک کریں", "تیز ویب لوڈنگ", "ٹریکنگ بلاک کریں", "سیکیورٹی / میلویئر بلاک کریں"};
             File file = new File("src/main/res/" + locale + "/strings.xml");
             if (!file.exists()) file = new File("app/" + file.getPath());
             NodeList arrays = DocumentBuilderFactory.newInstance().newDocumentBuilder()

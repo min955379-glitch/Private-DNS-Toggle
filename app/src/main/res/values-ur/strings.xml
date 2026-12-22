@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">پرائیویٹ DNS ٹوگل</string>
-    <string name="widget_status_off">DNS OFF</string>
+    <string name="widget_status_off">DNS آف</string>
     <string name="widget_label">پرائیویٹ DNS</string>
     <string name="widget_desc">اپنی ہوم اسکرین سے پرائیویٹ DNS آن یا آف کریں۔</string>
     <string name="accessibility_desc">یہ سروس صرف اینڈرائیڈ سیٹنگز ایپ کے اندر پرائیویٹ DNS کھولنے، آپشن منتخب کرنے اور محفوظ کرنے کے لیے استعمال ہوتی ہے۔ یہ کسی دوسری ایپ کو نہیں پڑھتی اور کوئی ڈیٹا نہیں بھیجتی۔</string>
@@ -25,10 +25,10 @@
     <string name="btn_theme_to_light">لائٹ</string>
     <string name="btn_theme_to_dark">ڈارک</string>
 
-    <string name="section_layer">لیئر منتخب کریں</string>
+    <string name="section_layer">سوئچ کرنے کا طریقہ</string>
     <string-array name="layer_mode_names">
-        <item>Direct mode</item>
-        <item>Accessibility mode</item>
+        <item>ڈائریکٹ موڈ</item>
+        <item>ایکسیسبلٹی موڈ</item>
     </string-array>
 
     <string name="section_dns">DNS فراہم کنندہ</string>
@@ -48,11 +48,11 @@
     <string name="other_dns_provider">دوسرا فراہم کنندہ</string>
 
     <string-array name="profile_names">
-        <item>Ad Blocking</item>
-        <item>Family / Adult Blocking</item>
-        <item>Fast Web Loading</item>
-        <item>All Tracking Blocking</item>
-        <item>Security / Malware Blocking</item>
+        <item>اشتہارات بلاک کریں</item>
+        <item>خاندانی / بالغ مواد بلاک کریں</item>
+        <item>تیز ویب لوڈنگ</item>
+        <item>ٹریکنگ بلاک کریں</item>
+        <item>سیکیورٹی / میلویئر بلاک کریں</item>
     </string-array>
 
     <string name="banner_updated">ایپ v%1$s پر اپڈیٹ ہو گئی۔ تمام سیٹنگز محفوظ ہیں۔</string>
@@ -142,7 +142,7 @@
     <string name="btn_privacy">پرائیویسی</string>
     <string name="debug_copied">ڈیبگ رپورٹ کاپی ہو گئی۔ کچھ بھی اپلوڈ نہیں ہوا۔</string>
     <string name="privacy_title">پرائیویسی کا وعدہ</string>
-    <string name="privacy_body">• کوئی اشتہار، ٹریکنگ یا اکاؤنٹ نہیں۔\n• ڈیبگ لاگ صرف آپ کے فون پر رہتا ہے۔\n• Accessibility صرف تب چلتی ہے جب آپ بٹن دبائیں اور صرف Settings ایپ دیکھتی ہے۔\n• انٹرنیٹ صرف DNS ٹیسٹ یا اپڈیٹ چیک کے وقت استعمال ہوتا ہے۔</string>
+    <string name="privacy_body">• کوئی اشتہار، ٹریکنگ یا اکاؤنٹ نہیں۔\n• ڈیبگ لاگ صرف آپ کے فون پر رہتا ہے۔\n• Accessibility صرف تب چلتی ہے جب آپ بٹن دبائیں اور صرف Settings ایپ دیکھتی ہے۔\n• DNS وقت کی جانچ منتخب فراہم کنندہ کو example.com کا بے ترتیب ذیلی ڈومین بھیجتی ہے۔ اپڈیٹ کے لیے GitHub استعمال ہوتا ہے اور خودکار جانچ پس منظر میں ہو سکتی ہے۔</string>
     <string name="footer_version">ورژن %1$s · GitHub سورس (HTTPS)</string>
 
     <string name="update_checking">اپڈیٹ چیک ہو رہی ہے…</string>
@@ -180,4 +180,61 @@
     <string name="save">محفوظ کریں</string>
     <string name="cancel">منسوخ کریں</string>
     <string name="dismiss">بند کریں</string>
+    <string name="settings_title">ترتیبات</string>
+    <string name="dns_list_description">فراہم کنندہ منتخب کریں؛ ON دبانے پر لاگو ہوگا۔ فلٹرنگ کی ضمانت نہیں۔</string>
+    <string name="refresh_latency">دوبارہ جانچیں</string>
+    <string name="latency_pending">جانچ جاری ہے…</string>
+    <string name="latency_no_reply">نتیجہ دستیاب نہیں</string>
+    <string name="latency_ms">%1$d ملی سیکنڈ</string>
+    <string name="widget_small_label">مختصر پرائیویٹ DNS</string>
+    <string name="widget_small_desc">پرائیویٹ DNS آن یا آف کرنے کا ایک بٹن۔</string>
+    <string name="widget_small_on">DNS آن</string>
+    <string name="widget_small_auto">DNS خودکار</string>
+    <string name="widget_small_unknown">DNS نامعلوم</string>
+    <string name="test_pass">کامیاب</string>
+    <string name="test_fail">ناکام — تفصیل نیچے ہے</string>
+    <string name="test_details">تفصیل</string>
+    <string name="nav_home">ہوم</string>
+    <string name="overview">جائزہ</string>
+    <string name="overview_desc">اپنا کنکشن ایک نظر میں دیکھیں</string>
+    <string name="status_label_on">DNS آن</string>
+    <string name="status_label_off">DNS آف</string>
+    <string name="status_label_auto">DNS خودکار</string>
+    <string name="open_android_dns">اینڈرائیڈ کی DNS ترتیبات کھولیں</string>
+    <string name="method_status_title">سوئچنگ طریقے کی حالت</string>
+    <string name="method_direct">ڈائریکٹ موڈ</string>
+    <string name="method_accessibility">ایکسیسبلٹی موڈ</string>
+    <string name="method_selected">منتخب</string>
+    <string name="method_ready">تیار</string>
+    <string name="method_setup_needed">سیٹ اپ درکار ہے</string>
+    <string name="method_acc_off">آف</string>
+    <string name="method_acc_disconnected">آن ہے مگر منسلک نہیں</string>
+    <string name="method_acc_connected">آن اور کام کر رہا ہے</string>
+    <string name="method_last_not_tested">آخری سوئچ: ٹیسٹ نہیں ہوا</string>
+    <string name="method_last_result">آخری سوئچ: %1$s · %2$s</string>
+    <string name="method_success">کامیاب</string>
+    <string name="method_failed">ناکام</string>
+    <string name="direct_setup_title">ڈائریکٹ سیٹ اپ گائیڈ</string>
+    <string name="direct_setup_subtitle">ڈائریکٹ موڈ کے لیے ایک بار اجازت دیں۔</string>
+    <string name="direct_setup_missing">ڈائریکٹ سیٹ اپ درکار ہے</string>
+    <string name="direct_setup_granted">ڈائریکٹ اجازت موجود ہے</string>
+    <string name="direct_setup_computer">کمپیوٹر کے ساتھ</string>
+    <string name="direct_setup_termux">Termux · وائرلیس ڈیبگنگ</string>
+    <string name="direct_setup_legacy">Shizuku / LADB اور فون سے متعلق ہدایات</string>
+    <string name="direct_setup_computer_steps">1. فون پر Developer options اور USB debugging آن کریں۔\n2. کمپیوٹر پر Android Platform Tools انسٹال کریں۔\n3. فون USB سے جوڑیں، ان لاک کریں اور ڈیبگنگ کی اجازت دیں۔\n4. نیچے دیا گیا کمانڈ کمپیوٹر پر چلائیں۔\n5. اجازت چیک کرنے کے لیے واپس آئیں۔</string>
+    <string name="direct_setup_termux_steps">وائرلیس ڈیبگنگ کے لیے Android 11 یا نیا ورژن ضروری ہے۔\n\n1. Termux قابل اعتماد ذریعہ سے انسٹال کریں، پھر چلائیں: pkg install android-tools\n2. Wi-Fi سے جڑیں، Developer options کھولیں اور Wireless debugging آن کریں۔\n3. Pair device with pairing code کھولیں۔ Termux میں adb pair کے بعد دکھایا گیا IP پتہ اور pairing port لکھیں؛ پھر کوڈ درج کریں۔ Split screen مددگار ہو سکتی ہے۔\n4. adb connect کے بعد Wireless debugging کی اسکرین پر دکھایا گیا IP پتہ اور connection port لکھیں۔ یہ عموماً pairing port سے مختلف ہوتا ہے۔\n5. نیچے اجازت والا کمانڈ چلائیں اور ایپ میں واپس آئیں۔</string>
+    <string name="direct_setup_copy">اجازت کا کمانڈ کاپی کریں</string>
+    <string name="direct_setup_open_dev">Developer options کھولیں</string>
+    <string name="direct_setup_hint">کمانڈ میں انسٹال شدہ ایپ کا پیکیج نام استعمال ہوتا ہے۔</string>
+    <string name="direct_error_permission">ڈائریکٹ سوئچ ناکام: اجازت موجود نہیں۔ ڈائریکٹ سیٹ اپ گائیڈ کھولیں۔</string>
+    <string name="direct_error_security">اینڈرائیڈ نے ڈائریکٹ سوئچ مسترد کیا۔ اجازت اور ڈیوائس پالیسی چیک کریں۔</string>
+    <string name="direct_error_read">ڈائریکٹ سوئچ کی تصدیق نہیں ہوئی۔ اینڈرائیڈ کی DNS ترتیبات چیک کر کے دوبارہ کوشش کریں۔</string>
+    <string name="direct_error_mismatch">ڈائریکٹ سوئچ مطلوبہ ترتیب سے مختلف ہے۔ ڈیوائس پالیسی چیک کریں اور دوبارہ کوشش کریں۔</string>
+    <string name="direct_error_write">ڈائریکٹ سوئچ ناکام ہوا۔ اجازت اور ڈیوائس پالیسی چیک کر کے دوبارہ کوشش کریں۔</string>
+    <string name="method_failure_reason">وجہ: %1$s</string>
+    <string name="method_setup_open">ایکسیسبلٹی ترتیبات کھولیں</string>
+    <string name="settings_tools">ٹولز اور اپڈیٹس</string>
+    <string name="settings_setup_entry">ڈائریکٹ سیٹ اپ گائیڈ</string>
+    <string name="mode_status_desc">واپس آنے پر اجازت اور سروس کا کنکشن چیک ہوتا ہے۔</string>
+    <string name="refresh_latency_desc">DNS جواب کا وقت دوبارہ جانچیں</string>
 </resources>

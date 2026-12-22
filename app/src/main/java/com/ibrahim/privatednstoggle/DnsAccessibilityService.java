@@ -960,6 +960,14 @@ public class DnsAccessibilityService extends AccessibilityService {
         handler.removeCallbacks(timeoutRunnable);
         writeTickScheduledAt = 0;
         restoreClipboardLater(300);
+        // Record the outcome without changing the automation or navigation path.
+        DnsState.Target attempted = Prefs.parsePendingTarget(
+                Prefs.get(this).getString(Prefs.KEY_PENDING, null));
+        String attemptedHost = Prefs.get(this).getString(Prefs.KEY_PENDING_HOST, "");
+        if (attempted != null) {
+            boolean verified = goHome && DnsController.readState(this).matchesTarget(attempted, attemptedHost);
+            SwitchHistory.record(this, LayerMode.ACCESSIBILITY, verified, verified ? "VERIFIED" : "NOT_VERIFIED");
+        }
         Prefs.get(this).edit()
                 .remove(Prefs.KEY_PENDING)
                 .remove(Prefs.KEY_ACTIVE_AT)

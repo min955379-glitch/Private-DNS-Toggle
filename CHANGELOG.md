@@ -1,5 +1,19 @@
 # Changelog
 
+## v6.1.1 test revision (`versionCode 62`)
+
+- Polish the two widgets with softer shapes, clearer spacing, balanced controls and a centered refresh icon in both themes. Switching behavior and existing widget components are unchanged.
+- Direct and Accessibility switching were reported working by the user on the preceding test build; this widget revision still needs launcher testing.
+
+## v6.1.0 test revision (`versionCode 61`) — pending device verification
+
+- Add one-shot DNS-over-TLS response measurement and manual refresh to the app and existing widget.
+- Add a separate compact one-button widget; retain the existing widget component and size settings.
+- Move updates and utilities behind Settings, simplify test results, and update English and Urdu UI.
+- Stop silently falling back from Direct to Accessibility; record and display verified switching outcomes and actionable failures. Accessibility navigation and updater behavior remain unchanged.
+- Redesign the app, add a Direct setup guide including Termux wireless debugging, and improve widget layouts.
+- Physical-device verification is required before release. Any later rollback must use a version code greater than 61.
+
 ## v6.0.0 (`versionCode 50`) — 2026-12-20
 
 Full rebuild based on the v5.5 audit.

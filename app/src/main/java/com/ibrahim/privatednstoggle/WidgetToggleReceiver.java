@@ -16,5 +16,7 @@ public class WidgetToggleReceiver extends BroadcastReceiver {
                 intent.getStringExtra(EXTRA_TARGET));
         if (target == null) return;
         DnsAction.start(context, target);
+        LatencyStore.request(context, true);
+        DnsWidget.updateAll(context);
     }
 }

@@ -29,7 +29,7 @@ public class WidgetStatusTest {
                 new DnsState("hostname", DnsProfiles.host(4)), new String[]{"Ad Blocking"}, "Other provider"));
     }
 
-    @Test public void offLabelIsExactlyDnsOffInBothLocales() throws Exception {
+    @Test public void offLabelContainsOnlyLocalizedDnsOff() throws Exception {
         for (String locale : new String[]{"values", "values-ur"}) {
             File file = new File("src/main/res/" + locale + "/strings.xml");
             if (!file.exists()) file = new File("app/" + file.getPath());
@@ -43,7 +43,7 @@ public class WidgetStatusTest {
                     break;
                 }
             }
-            assertEquals("DNS OFF", label);
+            assertEquals(locale.equals("values") ? "DNS OFF" : "DNS آف", label);
         }
     }
 

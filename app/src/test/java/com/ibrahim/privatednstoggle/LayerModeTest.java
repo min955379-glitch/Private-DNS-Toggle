@@ -30,8 +30,10 @@ public class LayerModeTest {
     }
 
     @Test public void bothLocalesShowOnlyTwoNamesInRoutingOrder() throws Exception {
-        String[] expected = {"Direct mode", "Accessibility mode"};
         for (String locale : new String[]{"values", "values-ur"}) {
+            String[] expected = locale.equals("values")
+                    ? new String[]{"Direct mode", "Accessibility mode"}
+                    : new String[]{"ڈائریکٹ موڈ", "ایکسیسبلٹی موڈ"};
             File file = new File("src/main/res/" + locale + "/strings.xml");
             if (!file.exists()) file = new File("app/" + file.getPath());
             NodeList arrays = DocumentBuilderFactory.newInstance().newDocumentBuilder()

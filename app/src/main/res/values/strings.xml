@@ -25,7 +25,7 @@
     <string name="btn_theme_to_light">Light</string>
     <string name="btn_theme_to_dark">Dark</string>
 
-    <string name="section_layer">Choose layer</string>
+    <string name="section_layer">Switching method</string>
     <string-array name="layer_mode_names">
         <item>Direct mode</item>
         <item>Accessibility mode</item>
@@ -85,9 +85,9 @@
     <string name="wizard_btn_nopc">No PC (Shizuku / LADB)</string>
     <string name="wizard_btn_xiaomi">Xiaomi / Oppo notes</string>
     <string name="wizard_pc_title">Setup with a PC (ADB)</string>
-    <string name="wizard_pc_body">1. On phone: Settings → About phone → tap Build number 7 times.\n2. Open Settings → Developer options → turn ON USB debugging.\n3. On PC, download Platform-Tools:\nhttps://developer.android.com/tools/releases/platform-tools\n4. Connect phone by USB, unlock screen, tap Allow on the phone popup.\n5. Open a terminal in the platform-tools folder and run:\n\n%1$s\n\n6. Return to this app. Layer 1 will show ON. You can turn USB debugging OFF afterwards.</string>
+    <string name="wizard_pc_body">1. On phone: Settings → About phone → tap Build number 7 times.\n2. Open Settings → Developer options → turn ON USB debugging.\n3. On PC, download Platform-Tools:\nhttps://developer.android.com/tools/releases/platform-tools\n4. Connect phone by USB, unlock screen, tap Allow on the phone popup.\n5. Open a terminal in the platform-tools folder and run:\n\n%1$s\n\n6. Return to this app and check Direct mode status. You can turn USB debugging OFF afterwards.</string>
     <string name="wizard_nopc_title">Setup without a PC (Wi-Fi)</string>
-    <string name="wizard_nopc_body">1. Install Shizuku from GitHub Releases:\nhttps://github.com/RikkaApps/Shizuku/releases\n(or LADB from Play Store).\n2. Connect to Wi-Fi.\n3. Settings → Developer options → turn ON Wireless debugging.\n4. Open Shizuku → Pairing → enter the 6-digit pairing code shown in Developer options.\n5. Start Shizuku, then run this command in a Shizuku terminal (like Termux/aShell) or LADB:\n\n%1$s\n\n6. Come back here — Layer 1 will show ON.</string>
+    <string name="wizard_nopc_body">1. Install Shizuku from GitHub Releases:\nhttps://github.com/RikkaApps/Shizuku/releases\n(or LADB from Play Store).\n2. Connect to Wi-Fi.\n3. Settings → Developer options → turn ON Wireless debugging.\n4. Open Shizuku → Pairing → enter the 6-digit pairing code shown in Developer options.\n5. Start Shizuku, then run this command in a Shizuku terminal (like Termux/aShell) or LADB:\n\n%1$s\n\n6. Come back here and check Direct mode status.</string>
     <string name="wizard_oem_title">Xiaomi, Oppo, realme &amp; OnePlus tips</string>
     <string name="wizard_oem_body">Xiaomi / Redmi / POCO (MIUI / HyperOS):\n• In Developer options, also turn ON \"USB debugging (Security settings)\" (requires SIM + Mi account).\n\nOppo / realme / OnePlus (ColorOS / OxygenOS):\n• If permission grant fails, turn ON \"Disable permission monitoring\" in Developer options.\n\nAndroid 13–16 sideload note:\n• If Accessibility is greyed out (\"Restricted setting\"), open App Info → tap ⋮ (top right) → Allow restricted settings.\n\nYour phone tip:\n• %1$s</string>
     <string name="btn_copy_command">Copy command</string>
@@ -142,7 +142,7 @@
     <string name="btn_privacy">Privacy</string>
     <string name="debug_copied">Debug report copied. Nothing was uploaded.</string>
     <string name="privacy_title">Privacy promise</string>
-    <string name="privacy_body">• No ads, no analytics, no tracking, no accounts.\n• Debug logs stay on your phone until you tap Copy debug report.\n• Accessibility reads only the Android Settings app when you start a toggle.\n• Internet is used only when you tap Test my DNS or Check for updates (GitHub Releases over HTTPS).</string>
+    <string name="privacy_body">• No ads, no analytics, no tracking, no accounts.\n• Debug logs stay on your phone until you tap Copy debug report.\n• Accessibility reads only the Android Settings app when you start a toggle.\n• DNS latency checks contact the selected provider and query a random example.com subdomain. Update checks contact GitHub; automatic update checks may run in the background.</string>
     <string name="footer_version">Version %1$s · Source on GitHub (HTTPS only)</string>
 
     <string name="update_checking">Checking GitHub Releases for updates…</string>
@@ -180,4 +180,61 @@
     <string name="save">Save</string>
     <string name="cancel">Cancel</string>
     <string name="dismiss">Dismiss</string>
+    <string name="settings_title">Settings</string>
+    <string name="dns_list_description">Choose a provider; it is applied when you tap ON. Filtering is not guaranteed.</string>
+    <string name="refresh_latency">Refresh</string>
+    <string name="latency_pending">Measuring…</string>
+    <string name="latency_no_reply">No result</string>
+    <string name="latency_ms">%1$d ms</string>
+    <string name="widget_small_label">Private DNS compact</string>
+    <string name="widget_small_desc">One button to turn Private DNS on or off.</string>
+    <string name="widget_small_on">DNS ON</string>
+    <string name="widget_small_auto">DNS Automatic</string>
+    <string name="widget_small_unknown">DNS unknown</string>
+    <string name="test_pass">PASS</string>
+    <string name="test_fail">FAIL — see details below</string>
+    <string name="test_details">Details</string>
+    <string name="nav_home">Home</string>
+    <string name="overview">Overview</string>
+    <string name="overview_desc">Your connection at a glance</string>
+    <string name="status_label_on">DNS ON</string>
+    <string name="status_label_off">DNS OFF</string>
+    <string name="status_label_auto">DNS Automatic</string>
+    <string name="open_android_dns">Open Android DNS settings</string>
+    <string name="method_status_title">Switching Method Status</string>
+    <string name="method_direct">Direct mode</string>
+    <string name="method_accessibility">Accessibility mode</string>
+    <string name="method_selected">Selected</string>
+    <string name="method_ready">Ready</string>
+    <string name="method_setup_needed">Setup needed</string>
+    <string name="method_acc_off">Off</string>
+    <string name="method_acc_disconnected">On but not connected</string>
+    <string name="method_acc_connected">On and working</string>
+    <string name="method_last_not_tested">Last switch: Not tested</string>
+    <string name="method_last_result">Last switch: %1$s · %2$s</string>
+    <string name="method_success">Success</string>
+    <string name="method_failed">Failed</string>
+    <string name="direct_setup_title">Direct setup guide</string>
+    <string name="direct_setup_subtitle">Grant permission once to enable Direct mode.</string>
+    <string name="direct_setup_missing">Direct setup needed</string>
+    <string name="direct_setup_granted">Direct permission granted</string>
+    <string name="direct_setup_computer">With a computer</string>
+    <string name="direct_setup_termux">Termux · wireless debugging</string>
+    <string name="direct_setup_legacy">Shizuku / LADB and phone-specific tips</string>
+    <string name="direct_setup_computer_steps">1. Enable Developer options and USB debugging on your phone.\n2. Install Android Platform Tools on your computer.\n3. Connect the unlocked phone by USB and allow debugging.\n4. Run the command below on your computer.\n5. Return here to check the permission.</string>
+    <string name="direct_setup_termux_steps">Android 11 or newer is required for wireless debugging.\n\n1. Install Termux from a trusted source, then run: pkg install android-tools\n2. Connect to Wi-Fi. Open Developer options and turn on Wireless debugging.\n3. Open Pair device with pairing code. In Termux run adb pair followed by the shown IP address and pairing port; enter the pairing code. Split screen can keep both visible.\n4. Run adb connect followed by the IP address and connection port on the Wireless debugging screen. This is usually a different port from pairing.\n5. Run the permission command below, then return to the app.</string>
+    <string name="direct_setup_copy">Copy permission command</string>
+    <string name="direct_setup_open_dev">Open Developer options</string>
+    <string name="direct_setup_hint">The command uses the package name of this installed app.</string>
+    <string name="direct_error_permission">Direct switch failed: permission is missing. Open the Direct setup guide.</string>
+    <string name="direct_error_security">Direct switch denied by Android. Check the Direct permission and device policy.</string>
+    <string name="direct_error_read">Direct switch could not be verified. Check Android DNS settings and try again.</string>
+    <string name="direct_error_mismatch">Direct switch did not match the requested setting. Check device policy and try again.</string>
+    <string name="direct_error_write">Direct switch failed. Check Direct permission and device policy, then try again.</string>
+    <string name="method_failure_reason">Reason: %1$s</string>
+    <string name="method_setup_open">Open Accessibility Settings</string>
+    <string name="settings_tools">Tools &amp; updates</string>
+    <string name="settings_setup_entry">Direct setup guide</string>
+    <string name="mode_status_desc">Permission and service connection are checked when you return.</string>
+    <string name="refresh_latency_desc">Refresh DNS response time</string>
 </resources>
