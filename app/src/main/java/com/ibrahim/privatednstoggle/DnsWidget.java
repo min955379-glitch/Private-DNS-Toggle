@@ -31,8 +31,7 @@ public class DnsWidget extends AppWidgetProvider {
         RemoteViews rv = new RemoteViews(c.getPackageName(), layout);
 
         DnsState state = DnsController.readState(c);
-        rv.setTextViewText(R.id.widget_status,
-                DnsController.statusText(c, state));
+        rv.setTextViewText(R.id.widget_status, statusText(c, state));
 
         rv.setOnClickPendingIntent(R.id.widget_on,
                 toggleIntent(c, DnsState.Target.ON, 1));
@@ -42,6 +41,21 @@ public class DnsWidget extends AppWidgetProvider {
                 mainIntent(c));
 
         mgr.updateAppWidget(id, rv);
+    }
+
+    /** Show the provider actually configured in Android, not an un-applied choice. */
+    private static String statusText(Context c, DnsState state) {
+        if (!DnsController.isSupported()) return c.getString(R.string.status_unsupported);
+        if (state.isOn()) {
+            String name = WidgetStatus.activeProviderName(state,
+                    c.getResources().getStringArray(R.array.profile_names),
+                    c.getString(R.string.other_dns_provider));
+            return c.getString(R.string.status_on, name);
+        }
+        if (state.mode == DnsState.Mode.UNKNOWN) {
+            return c.getString(R.string.status_unknown, "?");
+        }
+        return DnsController.statusText(c, state);
     }
 
     private static PendingIntent toggleIntent(Context c, DnsState.Target target, int req) {
