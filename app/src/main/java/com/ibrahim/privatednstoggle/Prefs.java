@@ -15,6 +15,7 @@ public final class Prefs {
     public static final String KEY_PROFILE = "profile"; // legacy catalogue
     public static final String KEY_PROFILE_V2 = "profile_v2";
     public static final String KEY_CUSTOM_HOST = "custom_host";
+    public static final String KEY_LAYER_MODE = "layer_mode";
     public static final String KEY_THEME = "theme"; // "dark" (default) | "light"
     public static final String KEY_PENDING = "pending"; // "on" | "auto" | "off"
     public static final String KEY_PENDING_AT = "pending_at";
@@ -67,6 +68,14 @@ public final class Prefs {
 
     public static String host(Context c) {
         return DnsProfiles.host(profile(c));
+    }
+
+    public static LayerMode layerMode(Context c) {
+        return LayerMode.fromIndex(get(c).getInt(KEY_LAYER_MODE, 0));
+    }
+
+    public static void setLayerMode(Context c, LayerMode mode) {
+        get(c).edit().putInt(KEY_LAYER_MODE, mode.index()).apply();
     }
 
     public static boolean isLightTheme(Context c) {

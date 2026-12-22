@@ -43,6 +43,15 @@ public final class DnsAction {
             return Result.INVALID_HOST;
         }
 
+        SharedPreferences pending = Prefs.get(c);
+        if (LayerMode.isBusy(Prefs.parsePendingTarget(
+                    pending.getString(Prefs.KEY_PENDING, null)) != null,
+                pending.getLong(Prefs.KEY_ACTIVE_AT, 0), System.currentTimeMillis(), ACTIVE_MS)) {
+            DebugLog.add(c, "blocked: BUSY guard, another toggle active");
+            toast(c, c.getString(R.string.busy_retry));
+            return Result.BUSY;
+        }
+
         DnsState state = DnsController.readState(c);
         DebugLog.add(c, "start request target=" + target + " host=" + host
                 + " realState " + state.describe());
@@ -58,36 +67,35 @@ public final class DnsAction {
             toast(c, c.getString(R.string.vpn_warning_short));
         }
 
-        // Layer 1: Direct write (fastest, works on all brands once granted).
-        boolean hasDirect = DnsController.hasDirectPermission(c);
-        if (hasDirect && DnsController.setDirect(c, target, host)) {
-            toast(c, doneOrAlreadyText(c, target, false));
-            DnsWidget.updateAll(c);
-            return Result.DIRECT_DONE;
-        }
-        if (!hasDirect) {
-            DebugLog.add(c, "Layer 1 skipped: WRITE_SECURE_SETTINGS not granted");
-        } else {
-            DebugLog.add(c, "Layer 1 failed despite permission; falling back to Layer 2");
+        // Direct preference keeps the existing direct -> accessibility -> manual
+        // fallback. Accessibility preference intentionally bypasses direct writes.
+        LayerMode mode = Prefs.layerMode(c);
+        if (mode.tryDirect()) {
+            boolean hasDirect = DnsController.hasDirectPermission(c);
+            if (hasDirect && DnsController.setDirect(c, target, host)) {
+                toast(c, doneOrAlreadyText(c, target, false));
+                DnsWidget.updateAll(c);
+                return Result.DIRECT_DONE;
+            }
+            if (!hasDirect) {
+                DebugLog.add(c, "Layer 1 skipped: WRITE_SECURE_SETTINGS not granted");
+            } else {
+                DebugLog.add(c, "Layer 1 failed despite permission; falling back to Layer 2");
+            }
         }
 
-        DebugLog.start(c, target + " host=" + host);
+        DebugLog.start(c, target + " host=" + host + " preferred=" + mode);
 
         // Layer 2: Accessibility automation inside Settings.
-        if (DnsController.isAccessibilityOn(c)
-                && !DnsController.isAccessibilityRunning()) {
+        boolean accessibilityEnabled = DnsController.isAccessibilityOn(c);
+        if (accessibilityEnabled && !DnsController.isAccessibilityRunning()) {
             DebugLog.add(c, "blocked: accessibility setting on but service not running");
             toast(c, c.getString(R.string.accessibility_not_running));
             return Result.ACCESSIBILITY_NOT_RUNNING;
         }
-        if (DnsController.isAccessibilityOn(c)) {
+        if (accessibilityEnabled) {
             SharedPreferences p = Prefs.get(c);
             long now = System.currentTimeMillis();
-            if (now - p.getLong(Prefs.KEY_ACTIVE_AT, 0) < ACTIVE_MS) {
-                DebugLog.add(c, "blocked: BUSY guard, another toggle active");
-                toast(c, c.getString(R.string.busy_retry));
-                return Result.BUSY;
-            }
             p.edit()
                     .putString(Prefs.KEY_PENDING, Prefs.targetToString(target))
                     .putString(Prefs.KEY_PENDING_HOST, host)
@@ -100,6 +108,9 @@ public final class DnsAction {
         }
 
         // Layer 3: Guided manual mode (auto-copies hostname + brand path).
+        if (mode == LayerMode.ACCESSIBILITY) {
+            toast(c, c.getString(R.string.accessibility_mode_off));
+        }
         showManualFallback(c, target, host);
         return Result.FALLBACK_MANUAL;
     }

@@ -24,6 +24,12 @@
     <string name="btn_theme_to_light">Light</string>
     <string name="btn_theme_to_dark">Dark</string>
 
+    <string name="section_layer">Choose layer</string>
+    <string-array name="layer_mode_names">
+        <item>Direct mode</item>
+        <item>Accessibility mode</item>
+    </string-array>
+
     <string name="section_dns">DNS provider</string>
     <string name="custom_dns_name">Custom DNS (NextDNS / private)</string>
     <string name="custom_dns_hint_empty">Tap to enter a hostname like abc123.dns.nextdns.io</string>
@@ -100,6 +106,7 @@
     <string name="turning_auto">Opening Settings to set Automatic…</string>
     <string name="busy_retry">Another toggle is running. Tap Cancel stuck toggle if it stopped.</string>
     <string name="stuck_cleared">Cleared pending toggle.</string>
+    <string name="accessibility_mode_off">Accessibility mode is off. Enable it in Accessibility settings or finish manually.</string>
     <string name="accessibility_not_running">Accessibility is ON in Settings, but Android paused the service. Turn it OFF and ON again.</string>
     <string name="error_android_too_old">Private DNS needs Android 9 or newer.</string>
     <string name="error_admin_locked">Private DNS is locked by an admin or parental control.</string>
