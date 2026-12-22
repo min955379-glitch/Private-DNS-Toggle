@@ -3,6 +3,7 @@
 # these explicit keeps guard every entry point against future shrinking.
 -keep class com.ibrahim.privatednstoggle.DnsAccessibilityService { *; }
 -keep class com.ibrahim.privatednstoggle.DnsWidget { *; }
+-keep class com.ibrahim.privatednstoggle.WidgetToggleReceiver { *; }
 -keep class com.ibrahim.privatednstoggle.UpdateFileProvider { *; }
 -keep class com.ibrahim.privatednstoggle.UpdateInstallReceiver { *; }
 -keep class com.ibrahim.privatednstoggle.UpdateJobService { *; }
