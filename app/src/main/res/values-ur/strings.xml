@@ -24,6 +24,12 @@
     <string name="btn_theme_to_light">لائٹ</string>
     <string name="btn_theme_to_dark">ڈارک</string>
 
+    <string name="section_layer">لیئر منتخب کریں</string>
+    <string-array name="layer_mode_names">
+        <item>Direct mode</item>
+        <item>Accessibility mode</item>
+    </string-array>
+
     <string name="section_dns">DNS فراہم کنندہ</string>
     <string name="custom_dns_name">حسبِ ضرورت DNS (NextDNS / پرائیویٹ)</string>
     <string name="custom_dns_hint_empty">ہوسٹ نام لکھنے کے لیے ٹیپ کریں جیسے abc123.dns.nextdns.io</string>
@@ -100,6 +106,7 @@
     <string name="turning_auto">خودکار کرنے کے لیے سیٹنگز کھل رہی ہیں…</string>
     <string name="busy_retry">ایک کوشش پہلے سے چل رہی ہے۔ روکنے کے لیے نیچے بٹن دبائیں۔</string>
     <string name="stuck_cleared">پچھلی کوشش صاف ہو گئی۔</string>
+    <string name="accessibility_mode_off">Accessibility موڈ بند ہے۔ اسے Accessibility سیٹنگز میں آن کریں یا دستی طور پر مکمل کریں۔</string>
     <string name="accessibility_not_running">Accessibility سیٹنگ میں آن ہے لیکن اینڈرائیڈ نے سروس روک دی ہے۔ بند کر کے دوبارہ آن کریں۔</string>
     <string name="error_android_too_old">پرائیویٹ DNS کے لیے اینڈرائیڈ 9 یا نیا ضروری ہے۔</string>
     <string name="error_admin_locked">پرائیویٹ DNS ایڈمن یا پیرنٹل کنٹرول سے لاک ہے۔</string>

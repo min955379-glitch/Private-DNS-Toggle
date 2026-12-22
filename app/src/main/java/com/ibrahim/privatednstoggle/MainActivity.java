@@ -46,6 +46,7 @@ public class MainActivity extends Activity {
     private TextView accStatusView;
     private LinearLayout warningsBox;
     private Spinner providerSpinner;
+    private Spinner layerSpinner;
 
     private static volatile boolean foreground;
     public static boolean isForeground() { return foreground; }
@@ -218,36 +219,7 @@ public class MainActivity extends Activity {
         LinearLayout dnsCard = makeCard();
         dnsCard.addView(makeSectionTitle(getString(R.string.section_dns)));
 
-        String[] names = getResources().getStringArray(R.array.profile_names);
-        providerSpinner = new Spinner(this, Spinner.MODE_DROPDOWN);
-        providerSpinner.setMinimumHeight(dp(ThemePalette.MIN_TOUCH_DP));
-        providerSpinner.setPopupBackgroundDrawable(new android.graphics.drawable.ColorDrawable(card));
-        ArrayAdapter<String> adapter = new ArrayAdapter<String>(this,
-                android.R.layout.simple_spinner_item, names) {
-            private View styled(View view) {
-                TextView label = (TextView) view;
-                label.setTextColor(text);
-                label.setTextSize(14);
-                label.setMinHeight(dp(ThemePalette.MIN_TOUCH_DP));
-                label.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-                label.setPaddingRelative(dp(12), dp(10), dp(32), dp(10));
-                return label;
-            }
-
-            @Override public View getView(int position, View convertView, ViewGroup parent) {
-                View row = styled(super.getView(position, convertView, parent));
-                row.setBackgroundColor(Color.TRANSPARENT);
-                return row;
-            }
-
-            @Override public View getDropDownView(int position, View convertView, ViewGroup parent) {
-                View row = styled(super.getDropDownView(position, convertView, parent));
-                row.setBackgroundColor(card);
-                return row;
-            }
-        };
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        providerSpinner.setAdapter(adapter);
+        providerSpinner = makeThemedSpinner(getResources().getStringArray(R.array.profile_names));
         providerSpinner.setSelection(Prefs.profile(this), false);
         providerSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(AdapterView<?> parent, View view,
@@ -260,6 +232,21 @@ public class MainActivity extends Activity {
             @Override public void onNothingSelected(AdapterView<?> parent) { }
         });
         dnsCard.addView(providerSpinner, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        dnsCard.addView(makeSectionTitle(getString(R.string.section_layer)), marginTop(16));
+        layerSpinner = makeThemedSpinner(getResources().getStringArray(R.array.layer_mode_names));
+        layerSpinner.setSelection(Prefs.layerMode(this).index(), false);
+        layerSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(AdapterView<?> parent, View view,
+                    int position, long id) {
+                LayerMode selected = LayerMode.fromIndex(position);
+                if (selected != Prefs.layerMode(MainActivity.this)) {
+                    Prefs.setLayerMode(MainActivity.this, selected);
+                }
+            }
+            @Override public void onNothingSelected(AdapterView<?> parent) { }
+        });
+        dnsCard.addView(layerSpinner, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         content.addView(dnsCard, marginBottom(12));
 
@@ -433,6 +420,10 @@ public class MainActivity extends Activity {
             providerSpinner.setSelection(curProfile, false);
         }
 
+        int curLayer = Prefs.layerMode(this).index();
+        if (layerSpinner.getSelectedItemPosition() != curLayer) {
+            layerSpinner.setSelection(curLayer, false);
+        }
         rebuildWarnings();
     }
 
@@ -574,6 +565,40 @@ public class MainActivity extends Activity {
                         .show();
             });
         }, "pdt-dns-test").start();
+    }
+
+    /** Both selectors use exactly the same foreground and popup colors. */
+    private Spinner makeThemedSpinner(String[] names) {
+        Spinner spinner = new Spinner(this, Spinner.MODE_DROPDOWN);
+        spinner.setMinimumHeight(dp(ThemePalette.MIN_TOUCH_DP));
+        spinner.setPopupBackgroundDrawable(new android.graphics.drawable.ColorDrawable(card));
+        ArrayAdapter<String> adapter = new ArrayAdapter<String>(this,
+                android.R.layout.simple_spinner_item, names) {
+            private View styled(View view) {
+                TextView label = (TextView) view;
+                label.setTextColor(text);
+                label.setTextSize(14);
+                label.setMinHeight(dp(ThemePalette.MIN_TOUCH_DP));
+                label.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+                label.setPaddingRelative(dp(12), dp(10), dp(32), dp(10));
+                return label;
+            }
+
+            @Override public View getView(int position, View convertView, ViewGroup parent) {
+                View row = styled(super.getView(position, convertView, parent));
+                row.setBackgroundColor(Color.TRANSPARENT);
+                return row;
+            }
+
+            @Override public View getDropDownView(int position, View convertView, ViewGroup parent) {
+                View row = styled(super.getDropDownView(position, convertView, parent));
+                row.setBackgroundColor(card);
+                return row;
+            }
+        };
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spinner.setAdapter(adapter);
+        return spinner;
     }
 
     private LinearLayout makeCard() {
