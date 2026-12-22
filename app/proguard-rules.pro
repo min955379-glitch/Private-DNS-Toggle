@@ -10,3 +10,7 @@
 -keep class com.ibrahim.privatednstoggle.PackageReplacedReceiver { *; }
 -keep class com.ibrahim.privatednstoggle.MainActivity { *; }
 -keep class com.ibrahim.privatednstoggle.ToggleActivity { *; }
+
+-keep class com.ibrahim.privatednstoggle.LatencyJobService { *; }
+-keep class com.ibrahim.privatednstoggle.LatencyRefreshReceiver { *; }
+-keep class com.ibrahim.privatednstoggle.SmallDnsWidget { *; }

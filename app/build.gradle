@@ -21,8 +21,8 @@ android {
         minSdk 26
         targetSdk 35
         // Single place for the app version (manifest carries none).
-        versionCode 59
-        versionName '6.0.9'
+        versionCode 60
+        versionName '6.1.0'
     }
 
     signingConfigs {

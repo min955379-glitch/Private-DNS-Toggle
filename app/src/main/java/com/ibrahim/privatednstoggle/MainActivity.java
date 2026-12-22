@@ -3,8 +3,14 @@ package com.ibrahim.privatednstoggle;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ClipData;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.ClipboardManager;
 import android.graphics.Color;
+import android.net.ConnectivityManager;
+import android.net.Network;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
@@ -46,6 +52,26 @@ public class MainActivity extends Activity {
     private LinearLayout warningsBox;
     private Spinner providerSpinner;
     private Spinner layerSpinner;
+    private Button btnOn, btnAuto, btnOff;
+    private LinearLayout homeContent, settingsContent, testCard;
+    private TextView testSummary;
+    private String testDetails, testHost;
+    private boolean showingSettings;
+    private boolean networkCallbackRegistered;
+    private final ConnectivityManager.NetworkCallback networkCallback = new ConnectivityManager.NetworkCallback() {
+        private void changed() {
+            runOnUiThread(() -> {
+                if (!foreground || isFinishing() || isDestroyed()) return;
+                refresh();
+                DnsWidget.updateAll(MainActivity.this);
+            });
+        }
+        @Override public void onAvailable(Network network) { changed(); }
+        @Override public void onLost(Network network) { changed(); }
+    };
+    private final BroadcastReceiver latencyReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) { refresh(); }
+    };
 
     private static volatile boolean foreground;
     public static boolean isForeground() { return foreground; }
@@ -67,6 +93,16 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         foreground = true;
+        IntentFilter filter = new IntentFilter(LatencyStore.ACTION_UPDATED);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(latencyReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(latencyReceiver, filter);
+        ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+        if (cm != null) {
+            try {
+                cm.registerDefaultNetworkCallback(networkCallback);
+                networkCallbackRegistered = true;
+            } catch (RuntimeException ignored) { }
+        }
         refresh();
         Updater.resumePendingInstallIfReady(this);
     }
@@ -74,6 +110,12 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         foreground = false;
+        if (networkCallbackRegistered) {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+            if (cm != null) cm.unregisterNetworkCallback(networkCallback);
+            networkCallbackRegistered = false;
+        }
+        unregisterReceiver(latencyReceiver);
         super.onPause();
     }
 
@@ -151,21 +193,31 @@ public class MainActivity extends Activity {
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         header.addView(title, titleLp);
 
-        Button themeBtn = makeButton(
-                getString(light ? R.string.btn_theme_to_dark : R.string.btn_theme_to_light),
-                card, text, true);
+        Button themeBtn = makeButton(light ? "☾" : "☀", card, text, true);
+        themeBtn.setContentDescription(getString(light ? R.string.btn_theme_to_dark : R.string.btn_theme_to_light));
         themeBtn.setOnClickListener(v -> {
             Prefs.setLightTheme(this, !light);
             DnsWidget.updateAll(this);
             recreate();
         });
         header.addView(themeBtn);
+        Button settingsBtn = makeButton("⚙", card, text, true);
+        settingsBtn.setContentDescription(getString(R.string.settings_title));
+        settingsBtn.setOnClickListener(v -> showSettings(!showingSettings));
+        header.addView(settingsBtn);
         content.addView(header, marginBottom(12));
+        homeContent = new LinearLayout(this);
+        homeContent.setOrientation(LinearLayout.VERTICAL);
+        content.addView(homeContent);
+        settingsContent = new LinearLayout(this);
+        settingsContent.setOrientation(LinearLayout.VERTICAL);
+        settingsContent.setVisibility(View.GONE);
+        content.addView(settingsContent);
 
         // --- Dynamic warnings & post-update banner container ---
         warningsBox = new LinearLayout(this);
         warningsBox.setOrientation(LinearLayout.VERTICAL);
-        content.addView(warningsBox);
+        homeContent.addView(warningsBox);
 
         // --- Hero status card ---
         LinearLayout hero = makeCard();
@@ -178,22 +230,32 @@ public class MainActivity extends Activity {
         activeHostView = new TextView(this);
         activeHostView.setTextColor(secondary);
         activeHostView.setTextSize(13);
-        hero.addView(activeHostView, marginTop(4));
+        LinearLayout latencyRow = new LinearLayout(this);
+        latencyRow.setGravity(Gravity.CENTER_VERTICAL);
+        latencyRow.addView(activeHostView, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        Button refreshButton = makeButton(getString(R.string.refresh_latency), card, text, true);
+        refreshButton.setOnClickListener(v -> {
+            LatencyStore.request(this, true);
+            DnsWidget.updateAll(this);
+            refresh();
+        });
+        latencyRow.addView(refreshButton);
+        hero.addView(latencyRow, marginTop(4));
 
         // Primary action row: Turn ON / Automatic / Turn OFF (large-font safe).
         LinearLayout actionRow = new LinearLayout(this);
         actionRow.setOrientation(LinearLayout.HORIZONTAL);
-        Button btnOn = makeButton(getString(R.string.btn_turn_on), onBg, onText, false);
+        btnOn = makeButton(getString(R.string.btn_turn_on), onBg, onText, false);
         btnOn.setOnClickListener(v -> {
             DnsAction.start(this, DnsState.Target.ON);
             refresh();
         });
-        Button btnAuto = makeButton(getString(R.string.btn_automatic), card, text, true);
+        btnAuto = makeButton(getString(R.string.btn_automatic), card, text, true);
         btnAuto.setOnClickListener(v -> {
             DnsAction.start(this, DnsState.Target.AUTOMATIC);
             refresh();
         });
-        Button btnOff = makeButton(getString(R.string.btn_turn_off), offBg, offText, false);
+        btnOff = makeButton(getString(R.string.btn_turn_off), offBg, offText, false);
         btnOff.setOnClickListener(v -> {
             DnsAction.start(this, DnsState.Target.OFF);
             refresh();
@@ -212,7 +274,21 @@ public class MainActivity extends Activity {
         heroSubRow.addView(btnTest, weightedLp(0, 4));
         heroSubRow.addView(btnOpenSettings, weightedLp(4, 0));
         hero.addView(heroSubRow, marginTop(8));
-        content.addView(hero, marginBottom(12));
+        homeContent.addView(hero, marginBottom(12));
+        testCard = makeCard();
+        testCard.setVisibility(View.GONE);
+        testCard.addView(makeSectionTitle(getString(R.string.test_title)));
+        testSummary = new TextView(this);
+        testSummary.setTextSize(18);
+        testSummary.setTypeface(testSummary.getTypeface(), Typeface.BOLD);
+        testCard.addView(testSummary);
+        Button detailsButton = makeButton(getString(R.string.test_details), card, text, true);
+        detailsButton.setOnClickListener(v -> showDnsTestDetails());
+        testCard.addView(detailsButton, marginTop(8));
+        Button providerButton = makeButton(getString(R.string.test_open_provider_page), card, text, true);
+        providerButton.setOnClickListener(v -> DnsController.openUrl(this, DnsProfiles.testUrlForHost(testHost)));
+        testCard.addView(providerButton, marginTop(8));
+        homeContent.addView(testCard, marginBottom(12));
 
         // --- DNS provider card ---
         LinearLayout dnsCard = makeCard();
@@ -232,6 +308,11 @@ public class MainActivity extends Activity {
         });
         dnsCard.addView(providerSpinner, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        TextView dnsDescription = new TextView(this);
+        dnsDescription.setText(R.string.dns_list_description);
+        dnsDescription.setTextColor(secondary);
+        dnsDescription.setTextSize(13);
+        dnsCard.addView(dnsDescription, marginTop(4));
         dnsCard.addView(makeSectionTitle(getString(R.string.section_layer)), marginTop(16));
         layerSpinner = makeThemedSpinner(getResources().getStringArray(R.array.layer_mode_names));
         layerSpinner.setSelection(Prefs.layerMode(this).index(), false);
@@ -248,7 +329,7 @@ public class MainActivity extends Activity {
         });
         dnsCard.addView(layerSpinner, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        content.addView(dnsCard, marginBottom(12));
+        homeContent.addView(dnsCard, marginBottom(12));
 
         // --- Setup, diagnostics and updates share one card. ---
         LinearLayout moreCard = makeCard();
@@ -257,7 +338,7 @@ public class MainActivity extends Activity {
         setupGuideButton = makeButton(getString(R.string.btn_setup_guide), onBg, onText, false);
         setupGuideButton.setVisibility(View.GONE);
         setupGuideButton.setOnClickListener(v -> showSetupGuide());
-        moreCard.addView(setupGuideButton, marginBottom(10));
+        homeContent.addView(setupGuideButton, marginBottom(10));
 
         LinearLayout utilRow = new LinearLayout(this);
         utilRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -323,12 +404,33 @@ public class MainActivity extends Activity {
         footer.setTextSize(12);
         footer.setGravity(Gravity.CENTER_HORIZONTAL);
         moreCard.addView(footer, marginTop(10));
-        content.addView(moreCard);
+        settingsContent.addView(moreCard);
 
         setContentView(root);
     }
 
+    private void showSettings(boolean show) {
+        showingSettings = show;
+        homeContent.setVisibility(show ? View.GONE : View.VISIBLE);
+        settingsContent.setVisibility(show ? View.VISIBLE : View.GONE);
+    }
+
+    @Override public void onBackPressed() {
+        if (showingSettings) showSettings(false);
+        else super.onBackPressed();
+    }
+
+    private void markActive(Button button, boolean active) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(active ? onBg : card);
+        shape.setCornerRadius(dp(ThemePalette.CORNER_RADIUS_DP));
+        if (!active) shape.setStroke(dp(1), border);
+        button.setBackground(shape);
+        button.setTextColor(active ? onText : text);
+    }
+
     private void refresh() {
+        LatencyStore.request(this, false);
         DnsState state = DnsController.readState(this);
         if (state.isOn()) {
             int active = DnsProfiles.indexOfHost(state.specifier);
@@ -343,7 +445,13 @@ public class MainActivity extends Activity {
         else if (state.isAutomatic()) statusView.setTextColor(warnCol);
         else statusView.setTextColor(text);
 
-        activeHostView.setText(Prefs.profileName(this));
+        long ms = LatencyStore.read(this, state);
+        activeHostView.setVisibility(state.isOn() ? View.VISIBLE : View.INVISIBLE);
+        activeHostView.setText(state.isOn() ? LatencyUi.label(this, ms) : "");
+        activeHostView.setTextColor(LatencyUi.color(this, ms));
+        markActive(btnOn, state.isOn());
+        markActive(btnAuto, state.isAutomatic());
+        markActive(btnOff, state.isOff());
 
         boolean showSetup = SetupGuidePolicy.shouldShow(
                 DnsController.isSupported(), Prefs.layerMode(this),
@@ -506,10 +614,12 @@ public class MainActivity extends Activity {
             DnsController.DnsTestResult res = DnsController.runDnsTest(
                     getApplicationContext(), host);
             runOnUiThread(() -> {
-                if (isFinishing()) return;
+                if (isFinishing() || isDestroyed()) return;
                 String yes = getString(R.string.test_yes);
                 String no = getString(R.string.test_no);
-                String msg = getString(R.string.test_body,
+                boolean passed = res.connected && res.activePrivateDns && res.dnsResolved
+                        && res.port853Reachable && host.equalsIgnoreCase(res.activeServer);
+                testDetails = getString(R.string.test_body,
                         res.connected ? yes : no,
                         res.activePrivateDns ? yes : no,
                         res.activeServer.isEmpty() ? getString(R.string.test_none)
@@ -519,16 +629,20 @@ public class MainActivity extends Activity {
                         profileNameForHost(host),
                         res.port853Reachable ? yes : no,
                         res.vpnActive ? yes : no);
-                new AlertDialog.Builder(this)
-                        .setTitle(R.string.test_title)
-                        .setMessage(msg)
-                        .setPositiveButton(R.string.test_open_provider_page,
-                                (d, w) -> DnsController.openUrl(
-                                        this, DnsProfiles.testUrlForHost(host)))
-                        .setNegativeButton(R.string.ok, null)
-                        .show();
+                testHost = host;
+                testSummary.setText(passed ? R.string.test_pass : R.string.test_fail);
+                testSummary.setTextColor(passed ? okCol : errCol);
+                testCard.setVisibility(View.VISIBLE);
             });
         }, "pdt-dns-test").start();
+    }
+
+    private void showDnsTestDetails() {
+        if (testDetails == null) return;
+        new AlertDialog.Builder(this).setTitle(R.string.test_title).setMessage(testDetails)
+                .setPositiveButton(R.string.test_open_provider_page,
+                        (d, w) -> DnsController.openUrl(this, DnsProfiles.testUrlForHost(testHost)))
+                .setNegativeButton(R.string.ok, null).show();
     }
 
     /** Both selectors use exactly the same foreground and popup colors. */

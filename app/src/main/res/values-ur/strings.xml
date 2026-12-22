@@ -25,7 +25,7 @@
     <string name="btn_theme_to_light">لائٹ</string>
     <string name="btn_theme_to_dark">ڈارک</string>
 
-    <string name="section_layer">لیئر منتخب کریں</string>
+    <string name="section_layer">سوئچ کرنے کا طریقہ</string>
     <string-array name="layer_mode_names">
         <item>Direct mode</item>
         <item>Accessibility mode</item>
@@ -142,7 +142,7 @@
     <string name="btn_privacy">پرائیویسی</string>
     <string name="debug_copied">ڈیبگ رپورٹ کاپی ہو گئی۔ کچھ بھی اپلوڈ نہیں ہوا۔</string>
     <string name="privacy_title">پرائیویسی کا وعدہ</string>
-    <string name="privacy_body">• کوئی اشتہار، ٹریکنگ یا اکاؤنٹ نہیں۔\n• ڈیبگ لاگ صرف آپ کے فون پر رہتا ہے۔\n• Accessibility صرف تب چلتی ہے جب آپ بٹن دبائیں اور صرف Settings ایپ دیکھتی ہے۔\n• انٹرنیٹ صرف DNS ٹیسٹ یا اپڈیٹ چیک کے وقت استعمال ہوتا ہے۔</string>
+    <string name="privacy_body">• کوئی اشتہار، ٹریکنگ یا اکاؤنٹ نہیں۔\n• ڈیبگ لاگ صرف آپ کے فون پر رہتا ہے۔\n• Accessibility صرف تب چلتی ہے جب آپ بٹن دبائیں اور صرف Settings ایپ دیکھتی ہے۔\n• DNS وقت کی جانچ منتخب فراہم کنندہ کو example.com کا بے ترتیب ذیلی ڈومین بھیجتی ہے۔ اپڈیٹ کے لیے GitHub استعمال ہوتا ہے اور خودکار جانچ پس منظر میں ہو سکتی ہے۔</string>
     <string name="footer_version">ورژن %1$s · GitHub سورس (HTTPS)</string>
 
     <string name="update_checking">اپڈیٹ چیک ہو رہی ہے…</string>
@@ -180,4 +180,18 @@
     <string name="save">محفوظ کریں</string>
     <string name="cancel">منسوخ کریں</string>
     <string name="dismiss">بند کریں</string>
+    <string name="settings_title">ترتیبات</string>
+    <string name="dns_list_description">فراہم کنندہ منتخب کریں؛ ON دبانے پر لاگو ہوگا۔ فلٹرنگ کی ضمانت نہیں۔</string>
+    <string name="refresh_latency">دوبارہ جانچیں</string>
+    <string name="latency_pending">جانچ جاری ہے…</string>
+    <string name="latency_no_reply">جواب نہیں</string>
+    <string name="latency_ms">%1$d ملی سیکنڈ</string>
+    <string name="widget_small_label">مختصر پرائیویٹ DNS</string>
+    <string name="widget_small_desc">پرائیویٹ DNS آن یا آف کرنے کا ایک بٹن۔</string>
+    <string name="widget_small_on">DNS ON</string>
+    <string name="widget_small_auto">DNS خودکار</string>
+    <string name="widget_small_unknown">DNS نامعلوم</string>
+    <string name="test_pass">کامیاب</string>
+    <string name="test_fail">ناکام — تفصیل نیچے ہے</string>
+    <string name="test_details">تفصیل</string>
 </resources>
