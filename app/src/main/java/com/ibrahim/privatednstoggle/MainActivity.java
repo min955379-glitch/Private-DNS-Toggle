@@ -89,6 +89,9 @@ public class MainActivity extends Activity {
         Updater.check(this, false);
     }
 
+    // Pre-33 has no RECEIVER_NOT_EXPORTED flag; this package-scoped signal
+    // only refreshes locally read state and carries no trusted data.
+    @android.annotation.SuppressLint("UnspecifiedRegisterReceiverFlag")
     @Override
     protected void onResume() {
         super.onResume();

@@ -58,17 +58,21 @@ final class LatencyStore {
     static synchronized long read(Context c, DnsState state) {
         if (!state.isOn()) return PENDING;
         SharedPreferences p = prefs(c);
-        if (!DnsProfiles.normalizeHostname(state.specifier).equals(p.getString("host", ""))
-                || !networkKey(activeNetwork(c)).equals(p.getString("network", ""))) return PENDING;
+        String network = networkKey(activeNetwork(c));
+        if (network.isEmpty() && p.getString("network", "").isEmpty()
+                && DnsProfiles.normalizeHostname(state.specifier).equals(p.getString("host", ""))) {
+            return NO_REPLY;
+        }
+        if (!LatencyKey.matches(state, p.getString("host", ""), p.getString("network", ""), network))
+            return PENDING;
         return p.getLong("ms", PENDING);
     }
 
     static synchronized boolean publish(Context c, String host, String network, int generation, long ms) {
         SharedPreferences p = prefs(c);
         DnsState state = DnsController.readState(c);
-        if (p.getInt("generation", 0) != generation || !state.isOn()
-                || !host.equals(DnsProfiles.normalizeHostname(state.specifier))
-                || !network.equals(networkKey(activeNetwork(c)))) return false;
+        if (!LatencyKey.mayPublish(state, host, network, networkKey(activeNetwork(c)),
+                generation, p.getInt("generation", 0))) return false;
         p.edit().putLong("ms", ms < 0 ? NO_REPLY : ms).apply();
         return true;
     }
